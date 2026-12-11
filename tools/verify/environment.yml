@@ -1,0 +1,9 @@
+name: shadow-verify
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pvlib
+  - shapely>=2
+  - numpy
+  - pandas
