@@ -3,9 +3,10 @@ import { computeDay, computeMoment, dayKey } from './model/scenario.js';
 import { queryToState, stateToQuery } from './ui/urlstate.js';
 import { createControls } from './ui/controls.js';
 import { createOutputs } from './ui/outputs.js';
+import { createScene } from './view/scene.js';
 
 let state = queryToState(location.search);
-let scene = null; // Task 13 assigns the 3D scene here
+let scene = null;
 let dayCache = { key: null, day: null };
 let playTimer = null;
 let urlTimer = null;
@@ -66,5 +67,6 @@ const controls = createControls(document.getElementById('sidebar'), {
   },
 });
 const outputs = createOutputs(document.getElementById('outputs'));
+scene = createScene(document.getElementById('view'));
 
 update();
