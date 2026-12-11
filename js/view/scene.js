@@ -3,6 +3,7 @@
 // x = east, y = north, z = up. Renders on demand (after each update and interaction), no loop.
 import * as THREE from '../../vendor/three/three.module.js';
 import { towardSun } from '../model/sun.js';
+import { wrap360, sunReadout } from './compass.js';
 
 const NO_WEBGL = 'The 3D view needs WebGL. The numbers below still work.';
 const ISO_ELEVATION = Math.atan(1 / Math.SQRT2); // 35.264°, the classic isometric angle
@@ -16,20 +17,8 @@ const GROUND_SIZE = 60000;      // ft; winter shadows of tall buildings run thou
 const GRID_SIZE = 10000, GRID_STEP = 50;
 const SHADOW_Z = 0.05, BASELINE_Z = 0.08;
 const HOUSE_SUN = 0xc9a57c, HOUSE_SHADE = 0x6b5843;
-
-const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
-
-const wrap360 = (deg) => ((deg % 360) + 360) % 360;
-
-export function compassPoint(azimuthDeg) {
-  return COMPASS[Math.round(wrap360(azimuthDeg) / 22.5) % 16];
-}
-
-// "Sun 40° above the horizon, from the SSW (207°)"
-export function sunReadout(sun) {
-  const az = wrap360(Math.round(sun.azimuthDeg));
-  return `Sun ${Math.round(sun.altitudeDeg)}° above the horizon, from the ${compassPoint(az)} (${az}°)`;
-}
+const HINT_MS = 1500;
+const IS_MAC = /Mac|iPhone|iPad|iPod/.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
 
 const STYLE = `
 .scene-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
@@ -42,7 +31,11 @@ const STYLE = `
 .scene-label.dropped { color: #a3321f; border-color: #a3321f; }
 .scene-label.north { font-weight: 700; padding: .05rem .4rem; }
 .scene-readout { top: .5rem; left: .5rem; white-space: normal; max-width: calc(100% - 8rem); }
-.scene-legend { left: .5rem; bottom: .5rem; font-weight: 500; display: flex; flex-direction: column; }
+.scene-legend { left: .5rem; bottom: .5rem; font-weight: 500; display: flex; flex-direction: column; white-space: normal; max-width: min(24rem, calc(100% - 1rem)); }
+.scene-legend > span { padding-left: calc(16px + .4rem); text-indent: calc(-16px - .4rem); }
+.scene-hint { left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(29,42,47,.82); color: #fff; border-color: transparent;
+  font-size: .9rem; padding: .35rem .7rem; opacity: 0; transition: opacity .2s; }
+.scene-hint.show { opacity: 1; }
 .scene-swatch { display: inline-block; width: 16px; height: 10px; margin-right: .4rem; vertical-align: middle; border-radius: 2px; }
 .scene-swatch.dashed { height: 0; border-top: 2px dashed #1d2a2f; border-radius: 0; }
 .scene-reset { position: absolute; top: .5rem; right: .5rem; pointer-events: auto; font-size: .85rem; padding: .2rem .55rem; }
@@ -168,7 +161,8 @@ export function createScene(container) {
   const readout = chip('scene-readout');
   const legend = chip('scene-legend');
   for (const [swatch, text] of [
-    ['background: rgba(43,48,53,.45)', 'Shadow now'],
+    // The whole shadow is drawn; the outputs count only the part off the lot.
+    ['background: rgba(43,48,53,.45)', "Building's shadow now (the part off the lot is counted)"],
     [null, 'Shadow with no setback'],
     ['background: rgba(79,126,168,.22); border: 1px solid #4f7ea8', 'Removed by the setback'],
   ]) {
@@ -183,7 +177,10 @@ export function createScene(container) {
   const droppedLabel = chip('scene-label dropped', 'too small to build');
   const northLabel = chip('scene-label north', 'N');
   houseLabel.hidden = droppedLabel.hidden = true;
-  overlay.append(readout, legend, northLabel, houseLabel, droppedLabel);
+  // Shown briefly when a plain wheel over the view scrolls the page instead of zooming.
+  const hint = chip('scene-hint', `${IS_MAC ? '⌘' : 'Ctrl'} + scroll to zoom`);
+  hint.setAttribute('aria-hidden', 'true');
+  overlay.append(readout, legend, northLabel, houseLabel, droppedLabel, hint);
 
   const resetButton = document.createElement('button');
   resetButton.type = 'button';
@@ -441,7 +438,7 @@ export function createScene(container) {
     render();
   }
 
-  // ---- Interaction: drag rotates (azimuth only); wheel and pinch zoom ----
+  // ---- Interaction: drag rotates (azimuth only); Ctrl/⌘ + wheel and pinch zoom ----
   const pointers = new Map();
   let pinchDist = 0;
   const pinchDistance = () => {
@@ -483,8 +480,18 @@ export function createScene(container) {
     pinchDist = pointers.size === 2 ? pinchDistance() : 0;
     if (pointers.size === 0) canvas.classList.remove('dragging');
   }
+  // The view sits beside a long sidebar, so a plain wheel scrolls the page. Ctrl/⌘ + wheel zooms;
+  // a trackpad pinch arrives as a wheel event with ctrlKey set.
+  let hintTimer = null;
+  function showHint() {
+    hint.classList.add('show');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => hint.classList.remove('show'), HINT_MS);
+  }
   function onWheel(e) {
-    e.preventDefault();
+    if (!e.ctrlKey && !e.metaKey) { showHint(); return; }
+    e.preventDefault(); // otherwise the browser zooms the whole page
+    hint.classList.remove('show');
     const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
     setZoom(zoom * Math.exp(-dy * 0.0015));
   }
@@ -505,6 +512,7 @@ export function createScene(container) {
   function dispose() {
     if (disposed) return;
     disposed = true;
+    clearTimeout(hintTimer);
     observer.disconnect();
     for (const g of [siteGroup, buildingGroup, houseGroup, shadowGroup]) disposeChildren(g);
     for (const m of Object.values(mat)) m.dispose();

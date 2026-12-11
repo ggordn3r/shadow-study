@@ -43,10 +43,11 @@ export const fmt = {
     if (h === 0) return `${r} min`;
     return r === 0 ? `${h} h` : `${h} h ${r} min`;
   },
+  int: (n) => nf.format(Math.round(n)),
   count: (n) => {
     const r = Math.round(n);
     if (r === 0) return '0';
-    return r < 0 ? `${MINUS}${Math.abs(r)}` : `+${r}`;
+    return r < 0 ? `${MINUS}${nf.format(Math.abs(r))}` : `+${nf.format(r)}`;
   },
 };
 
