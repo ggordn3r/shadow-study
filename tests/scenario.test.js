@@ -54,3 +54,14 @@ test('computeMoment returns the moment state, not the cached day state', () => {
   const day = computeDay(DEFAULT_STATE);
   assert.equal(computeMoment({ ...DEFAULT_STATE, time: 900 }, day).state.time, 900);
 });
+
+test('the moment state carries the clamped time, so Play and the link match the picture', () => {
+  // Final review, finding 3: state.time stayed outside the window while the sun used the clamped time.
+  const early = computeScenario({ ...DEFAULT_STATE, city: 'seattle', time: 0 });
+  assert.equal(early.state.time, early.window.startMinutes); assert.equal(early.state.time, early.sun.timeMinutes);
+  const switched = computeScenario({ ...DEFAULT_STATE, city: 'seattle', day: 'winter', time: 375 });
+  assert.equal(switched.state.time, switched.window.startMinutes);
+  const late = computeScenario({ ...DEFAULT_STATE, time: 1140 });
+  assert.equal(late.state.time, 1005);
+  assert.equal(computeScenario({ ...DEFAULT_STATE, time: 907 }).state.time, 900);
+});

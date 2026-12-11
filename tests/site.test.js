@@ -44,3 +44,10 @@ test('house sits behind the lot, centered, its near wall 15 ft past the rear lin
   assert.deepEqual(housePlacement(100, 15), { xmin: -15, xmax: 15, ymin: 65, ymax: 105 });
   assert.deepEqual(HOUSE, { width: 30, depth: 40, height: 22 });
 });
+test('the largest footprint never has a negative gap, even with float noise', () => {
+  // Non-square lots at the largest footprint used to give e a few ulps below zero.
+  for (const [a, shape, yard] of [[5000, 'wide', 10], [10000, 'long', 7], [10000, 'long', 10], [10000, 'long', 13]]) {
+    const r = buildingRect(a, shape, yard, maxFootprint(a, shape, yard));
+    assert.equal(r.e, 0, `${a} ${shape} ${yard}`);
+  }
+});

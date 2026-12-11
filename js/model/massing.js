@@ -36,7 +36,13 @@ function layoutFloors({ rule, stepping, f, H, from, to, lot, base, yard }) {
   const edges = rule ? affectedEdges(rule) : new Set();
   const gapX = (lot.width - base.width) / 2;
   const gapY = (lot.depth - base.depth) / 2;
-  const inset = (edge, s) => (edges.has(edge) ? Math.max(0, yard + s - (edge === 'left' || edge === 'right' ? gapX : gapY)) : 0);
+  // inset = max(0, yard + s - gap). The gap comes from a subtraction, so an inset under 1e-9 ft is
+  // float noise, not a setback: snap it to 0 so floors below the plane match the baseline exactly.
+  const inset = (edge, s) => {
+    if (!edges.has(edge)) return 0;
+    const v = yard + s - (edge === 'left' || edge === 'right' ? gapX : gapY);
+    return v > 1e-9 ? v : 0;
+  };
   const setbacks = floorSetbacks(rule, stepping, H, f, from, to);
   const floors = [];
   for (let i = from; i < to; i++) {

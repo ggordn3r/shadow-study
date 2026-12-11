@@ -15,6 +15,7 @@ export function computeMetrics({ massing, baselineMassing, lotArea, landPrice, e
     baselineFar: baselineGfa > 0 ? baselineGfa / lotArea : 0,
     landPerHome: landPer(homes), baselineLandPerHome: landPer(baselineHomes),
     builtFloors: massing.builtFloors, requestedFloors: massing.requestedFloors,
+    baselineBuiltFloors: baselineMassing.builtFloors,
     stepBacks: massing.stepBacks,
   };
 }
@@ -49,23 +50,33 @@ export const fmt = {
   },
 };
 
+// Floor-area differences below this (sq ft) are float noise, not a change.
+const SAME_AREA = 0.5;
+const floorsText = (n) => (n === 1 ? '1 floor' : `${nf.format(n)} floors`);
+
 export function buildHeadline({ metrics, massing, rule, dayAverage, baselineDayAverage, houseMinutes, baselineHouseMinutes, dayLabel }) {
   if (massing.builtFloors === 0) {
+    if (rule && metrics.baselineBuiltFloors > 0) {
+      return { main: `With this setback, no floor is large enough to build; without it, the building would have ${floorsText(metrics.baselineBuiltFloors)}.`, tradeoff: null };
+    }
     return { main: 'No workable building fits these settings: every floor would be smaller than the minimum floor plate.', tradeoff: null };
   }
   if (!rule) {
     return { main: 'No height setback applies, so this building is the baseline.', tradeoff: null };
   }
-  if (massing.topSetback === 0) {
-    return { main: `This setback doesn't change this building. It is no taller than the ${rule.startsAt} ft where the setback starts.`, tradeoff: null };
-  }
-  if (metrics.gfa === metrics.baselineGfa) {
-    return { main: "This setback doesn't change this building. The footprint is already far enough from the yard lines.", tradeoff: null };
+  // Compare floor areas first: the viability cut can leave a building no taller than H0 (so its
+  // plane is zero) after the setback removed most of the floors.
+  if (Math.abs(metrics.gfa - metrics.baselineGfa) < SAME_AREA) {
+    const main = massing.topSetback === 0
+      ? `This setback doesn't change this building. It is no taller than the ${rule.startsAt} ft where the setback starts.`
+      : "This setback doesn't change this building. The footprint is already far enough from the yard lines.";
+    return { main, tradeoff: null };
   }
 
   const pct = Math.abs(Math.round(pctChange(metrics.gfa, metrics.baselineGfa)));
+  const pctText = pct === 0 ? 'less than 1%' : `${pct}%`;
   const lost = metrics.baselineHomes - metrics.homes;
-  const homesText = lost <= 0 ? 'less than one home' : lost === 1 ? '1 home' : `${lost} homes`;
+  const homesText = lost <= 0 ? 'less than one home' : lost === 1 ? '1 home' : `${nf.format(lost)} homes`;
 
   const shadowClause = baselineDayAverage >= 1
     ? `off-site shadow shrinks by <strong>${Math.round(((baselineDayAverage - dayAverage) / baselineDayAverage) * 100)}%</strong>`
@@ -77,7 +88,7 @@ export function buildHeadline({ metrics, massing, rule, dayAverage, baselineDayA
   else if (A === B) houseClause = `, and the house behind it still spends <strong>${fmt.minutes(A)}</strong> in shadow`;
   else houseClause = `, and the house behind it spends <strong>${fmt.minutes(B - A)} less</strong> in shadow (<strong>${fmt.minutes(A)}</strong> instead of <strong>${fmt.minutes(B)}</strong>)`;
 
-  const main = `This setback removes <strong>${pct}% of the floor area (${homesText})</strong>. In exchange, ${shadowClause}${houseClause} on the ${dayLabel.toLowerCase()}.`;
+  const main = `This setback removes <strong>${pctText} of the floor area (${homesText})</strong>. In exchange, ${shadowClause}${houseClause} on the ${dayLabel.toLowerCase()}.`;
 
   let tradeoff = null;
   const avoided = baselineDayAverage - dayAverage;

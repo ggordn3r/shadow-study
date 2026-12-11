@@ -4,6 +4,7 @@ import { near, strip } from './helpers.js';
 import { buildMassing } from '../js/model/massing.js';
 import { PRESETS } from '../js/model/rules.js';
 import { computeMetrics, pctChange, fmt, buildHeadline } from '../js/model/metrics.js';
+import { maxFootprint } from '../js/model/site.js';
 
 const hnl = PRESETS['honolulu-apartment'].rule;
 const inp = { lotArea: 10000, lotShape: 'square', yard: 10, footprint: 6400, height: 120, floorHeight: 10, minPlate: 1500, stepping: 'every-floor' };
@@ -39,8 +40,9 @@ test('no off-site shadow either way', () => {
 });
 test('headline when nothing changes', () => {
   assert.equal(strip(H({ rule: null }).main), 'No height setback applies, so this building is the baseline.');
-  const short = buildMassing({ ...inp, height: 40, rule: hnl });
-  assert.match(strip(H({ massing: short }).main), /no taller than the 40 ft/);
+  const short = buildMassing({ ...inp, height: 40, rule: hnl }), shortBase = buildMassing({ ...inp, height: 40, rule: null });
+  const sm = computeMetrics({ massing: short, baselineMassing: shortBase, lotArea: 10000, landPrice: 200, efficiency: 0.8, avgHome: 800 });
+  assert.match(strip(H({ metrics: sm, massing: short }).main), /no taller than the 40 ft/);
   const gap = buildMassing({ ...inp, footprint: 3600, rule: hnl }), gapBase = buildMassing({ ...inp, footprint: 3600, rule: null });
   const gm = computeMetrics({ massing: gap, baselineMassing: gapBase, lotArea: 10000, landPrice: 200, efficiency: 0.8, avgHome: 800 });
   const h = H({ metrics: gm, massing: gap });
@@ -54,4 +56,50 @@ test('no-building headline', () => {
   assert.equal(m.homes, 0); assert.equal(m.landPerHome, null); assert.equal(m.far, 0);
   assert.equal(pctChange(m.gfa, m.baselineGfa), null);
   assert.match(strip(H({ metrics: m, massing: none }).main), /^No workable building fits/);
+});
+
+// Final review, finding 1: the viability cut can shorten the building to H0 or below, so the
+// plane for the built height is zero even though the setback removed most of the floor area.
+const wide5000 = { ...inp, lotArea: 5000, lotShape: 'wide', footprint: maxFootprint(5000, 'wide', 10) };
+const metricsOf = (a, b) => computeMetrics({ massing: a, baselineMassing: b, lotArea: 5000, landPrice: 200, efficiency: 0.8, avgHome: 800 });
+test('headline when the viability cut leaves a building no taller than H0', () => {
+  const cut = buildMassing({ ...wide5000, minPlate: 2500, rule: hnl }), full = buildMassing({ ...wide5000, minPlate: 2500, rule: null });
+  assert.equal(cut.builtFloors, 4); assert.equal(cut.topSetback, 0); assert.equal(full.builtFloors, 12);
+  const h = H({ metrics: metricsOf(cut, full), massing: cut });
+  assert.match(strip(h.main), /^This setback removes 67% of the floor area \(20 homes\)\. In exchange, /);
+  const one = buildMassing({ ...inp, lotArea: 5000, footprint: maxFootprint(5000, 'square', 10), rule: { ...hnl, startsAt: 10, stepsPer: 1 } });
+  const oneBase = buildMassing({ ...inp, lotArea: 5000, footprint: maxFootprint(5000, 'square', 10), rule: null });
+  assert.equal(one.builtFloors, 1);
+  assert.match(strip(H({ metrics: metricsOf(one, oneBase), massing: one, rule: { ...hnl, startsAt: 10, stepsPer: 1 } }).main), /^This setback removes 92% of the floor area/);
+});
+test('"no change" headlines tolerate float noise in the floor area', () => {
+  const noisy = { ...metrics, gfa: 76800 - 1e-11, baselineGfa: 76800, homes: 76 };
+  const tall = { ...massing, topSetback: 3 }, short = { ...massing, topSetback: 0 };
+  const a = H({ metrics: noisy, massing: tall });
+  assert.match(strip(a.main), /already far enough from the yard lines/); assert.equal(a.tradeoff, null);
+  assert.match(strip(H({ metrics: noisy, massing: short }).main), /no taller than the 40 ft/);
+});
+
+// Finding 9: a loss that rounds to 0% is "less than 1%".
+test('a loss under half a percent reads "less than 1%"', () => {
+  const rule = { ...hnl, startsAt: 115, stepsPer: 20 };
+  const tiny = buildMassing({ ...inp, rule });
+  const m = computeMetrics({ massing: tiny, baselineMassing, lotArea: 10000, landPrice: 200, efficiency: 0.8, avgHome: 800 });
+  assert.equal(m.gfa, 76800 - 238);
+  assert.match(strip(H({ metrics: m, massing: tiny, rule }).main), /^This setback removes less than 1% of the floor area \(less than one home\)\. In exchange, /);
+});
+
+// Finding 10: the baseline has floors, but no floor survives the setback.
+test('headline when the setback leaves no workable floor but the baseline has some', () => {
+  const rule = { ...hnl, startsAt: 10, stepsPer: 1 };
+  const args = { ...wide5000, minPlate: 2500, floorHeight: 15 };
+  const none = buildMassing({ ...args, rule }), base = buildMassing({ ...args, rule: null });
+  assert.equal(none.builtFloors, 0); assert.equal(base.builtFloors, 8);
+  const m = metricsOf(none, base);
+  assert.equal(m.baselineBuiltFloors, 8);
+  const h = H({ metrics: m, massing: none, rule });
+  assert.equal(strip(h.main), 'With this setback, no floor is large enough to build; without it, the building would have 8 floors.');
+  assert.equal(h.tradeoff, null);
+  const one = buildMassing({ ...args, height: 15, rule }), oneBase = buildMassing({ ...args, height: 15, rule: null });
+  assert.match(strip(H({ metrics: metricsOf(one, oneBase), massing: one, rule }).main), /would have 1 floor\.$/);
 });

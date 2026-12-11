@@ -136,7 +136,8 @@ export function computeMoment(input, day) {
   const m = momentShadow(day.geometry, pos);
   return {
     ...day,
-    state,
+    // The state carries the clamped time, so Play, the slider and the link match the picture.
+    state: { ...state, time: timeMinutes },
     sun: { date, timeMinutes, timeLabel: formatClock(timeMinutes), altitudeDeg: pos.altitudeDeg, azimuthDeg: pos.azimuthDeg },
     shadow: {
       now: m.now, baselineNow: m.baselineNow, offsiteNow: m.offsiteNow, baselineOffsiteNow: m.baselineOffsiteNow,

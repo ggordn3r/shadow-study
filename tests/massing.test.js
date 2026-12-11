@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { near } from './helpers.js';
 import { buildMassing } from '../js/model/massing.js';
 import { PRESETS } from '../js/model/rules.js';
+import { maxFootprint } from '../js/model/site.js';
 
 const hnl = PRESETS['honolulu-apartment'].rule;
 const base = { lotArea: 10000, lotShape: 'square', yard: 10, footprint: 6400, height: 120,
@@ -60,4 +61,16 @@ test('zero floors when the footprint is below the minimum plate', () => {
 test('requested floors round down', () => {
   assert.equal(buildMassing({ ...base, height: 125 }).requestedFloors, 12);
   assert.equal(buildMassing({ ...base, floorHeight: 12 }).requestedFloors, 10);
+});
+test('floors below the plane match the baseline exactly on non-square lots', () => {
+  // A few ulps of gap used to leak in as a ~1e-15 ft inset, so the floor areas differed by ~1e-12.
+  for (const [lotArea, lotShape, yard] of [[5000, 'wide', 10], [10000, 'long', 7], [10000, 'long', 10], [10000, 'long', 13]]) {
+    const args = { ...base, lotArea, lotShape, yard, footprint: maxFootprint(lotArea, lotShape, yard) };
+    for (const height of [30, 40, 120]) {
+      const a = buildMassing({ ...args, height }), b = buildMassing({ ...args, height, rule: null });
+      const low = a.floors.filter(f => f.setback === 0);
+      assert.deepEqual(low.map(f => f.area), b.floors.slice(0, low.length).map(f => f.area), `${lotArea} ${lotShape} ${yard} ${height}`);
+      if (height <= 40) assert.equal(a.gfa, b.gfa);
+    }
+  }
 });

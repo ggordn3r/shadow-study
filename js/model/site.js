@@ -20,7 +20,8 @@ export function buildingRect(lotArea, lotShape, yard, footprint) {
   const W = Math.max(0, width - 2 * yard);
   const D = Math.max(0, depth - 2 * yard);
   const F = Math.min(Math.max(0, footprint), W * D);
-  const e = ((W + D) - Math.sqrt((W - D) ** 2 + 4 * F)) / 4;
+  // At the largest footprint e is 0 in exact math; float noise can leave it a few ulps below zero.
+  const e = Math.max(0, ((W + D) - Math.sqrt((W - D) ** 2 + 4 * F)) / 4);
   return { width: W - 2 * e, depth: D - 2 * e, e };
 }
 
