@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Methodology · How Much Shade Does a Height Setback Buy?</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <span class="site-title">Height Setback Shadow Simulator</span>
+    <nav aria-label="Main">
+      <a href="index.html">Simulator</a>
+      <a href="methodology.html" aria-current="page">Methodology</a>
+    </nav>
+  </header>
+
+  <main class="doc">
+    <h1>Methodology</h1>
+    <p class="subtitle">What the simulator computes, which rules it encodes, what it assumes, where it falls short, and how the math was checked.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <ol>
+        <li><a href="#what-it-does">What the simulator does</a></li>
+        <li><a href="#rules">Height setback rules</a></li>
+        <li><a href="#stepping">How the building steps back</a></li>
+        <li><a href="#assumptions">Assumptions</a></li>
+        <li><a href="#sun-and-shadow">Sun and shadow</a></li>
+        <li><a href="#outputs">Outputs defined</a></li>
+        <li><a href="#limitations">Limitations</a></li>
+        <li><a href="#verification">Verification</a></li>
+        <li><a href="#sources">Sources</a></li>
+        <li><a href="#repository">Code and updates</a></li>
+      </ol>
+    </nav>
+
+    <!-- 1 -->
+    <section id="what-it-does">
+      <h2>1. What the simulator does</h2>
+      <p>A <strong>height setback</strong> requires the upper part of a building to sit farther from the lot line than the lower part. Setbacks are usually justified as preserving light and air for neighbors. A shadow study measures exactly that: where a building's shadow falls at set times of year.</p>
+      <p>The simulator puts both sides of that trade next to each other. On one side is what a setback costs: floor area, homes, and land cost per home. On the other is what it buys: less shadow beyond the lot, and fewer minutes of shade on the neighboring house behind it.</p>
+      <p>You choose a city, a lot, a building footprint and height, a setback rule, and a day and time. The simulator fits the building inside the rule's limit, draws it and its shadow in 3D, and reports the results. Everything is computed in your browser as you move the controls.</p>
+      <p>It is a general explainer, not a review of any real project. Its defaults match Honolulu, but every setting can be changed. Units are feet (ft), square feet (sq ft), and U.S. dollars ($). Decreases are shown with a minus sign (−).</p>
+
+      <h3>The baseline</h3>
+      <p>Every result is compared with a <strong>baseline</strong>: the same city, lot, footprint, and requested height with <em>no</em> height setback, a plain box. Only the setback differs, so each change from the baseline shows what the setback rule alone costs and what it buys.</p>
+      <p>In the 3D view, the volume the setback removes is drawn as a transparent ghost, and the baseline's shadow is drawn as a dashed outline, so you can see the shadow avoided.</p>
+
+      <h3>Defaults lean toward the setback</h3>
+      <p>Where a modeling choice could favor one side, the default favors the setback rule. Floors follow the rule's limit as closely as possible, which keeps the most floor area (<a href="#stepping">section 3</a>). The street is on the south side, which gives the setback its largest effect on the shadow (<a href="#street-side">street side</a>). Every assumption is listed in <a href="#assumptions">section 4</a> and can be changed in the simulator.</p>
+    </section>
+
+    <!-- 2 -->
+    <section id="rules">
+      <h2>2. Height setback rules</h2>
+
+      <h3>What Honolulu's code says</h3>
+      <p>Both Honolulu presets come from the city's Land Use Ordinance (LUO). The rules were read from the current code (2026 S-11) on 2026-12-11.</p>
+      <p><strong>Apartment and apartment mixed-use districts.</strong> LUO §21-3.80-1(c)(2) (A-2 and A-3) and §21-3.90-1(c)(2) (AMX-2 and AMX-3) require, "for any portion of a structure over 40 feet in height, additional side and rear setbacks." The code continues: "For each 10 feet of additional height or portion thereof, an additional 1-foot setback," and "the additional setback … must be a continuous plane from the top of the structure to the height of 40 feet above grade."</p>
+      <p>LUO Figure 21-3.3 draws this as a slanted plane. The wall rises at the required yard line to 40 ft. Above that, the limit leans inward 1 ft for every 10 ft of height, up to the top of the building. The same figure also covers the B-2, BMX-3, and IMX-1 districts. Section 21-3.90-1 carries amendments through Ordinance 26-7 and still contains this rule.</p>
+      <p><strong>Waikīkī.</strong> LUO §21-9.80-5(c)(2) (apartment precinct) and §21-9.80-6(c)(2) (resort mixed-use precinct) require, "for any portion of a structure above 40 feet in height, additional front, side, and rear height setbacks equal to 1 foot for each 10 feet in height, or fraction thereof." The code adds: "within the height setback, buildings with graduated, stepped forms are encouraged." LUO Figure 21-9.2 shows the same 10:1 slanted plane, starting at the required yard line.</p>
+      <p>The main difference between the two: the apartment rule applies to the sides and rear only, while the Waikīkī rule also applies to the front (street) side.</p>
+
+      <h3>How the simulator models a rule</h3>
+      <p>The simulator has one rule shape, a slanted plane, with three settings:</p>
+      <ul>
+        <li><strong>Starts at</strong> (H₀): the height where the plane begins, at the required yard line. Honolulu: 40 ft.</li>
+        <li><strong>Steps back</strong>: 1 ft for every N ft of height above H₀. Honolulu: N = 10.</li>
+        <li><strong>Applies to</strong>: <em>sides and rear</em> (three edges; the wall facing the street is exempt) or <em>all sides</em>.</li>
+      </ul>
+      <p>The plane is always measured from the required yard line. That is fixed, not a setting.</p>
+
+      <figure>
+        <svg viewBox="0 0 480 410" role="img" aria-labelledby="plane-title plane-desc" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16">
+          <title id="plane-title">Cross-section of the slanted setback plane</title>
+          <desc id="plane-desc">A 120 ft, 12-floor building beside its rear yard. The wall may rise straight up at the required yard line, 10 ft inside the rear lot line, to 40 ft above grade. Above that, the limit leans inward 1 ft for every 10 ft of height and is 8 ft inside the yard line at the top. Each upper floor steps in so its wall touches the limit at the floor's top. The floor area removed is shaded. Horizontal distances are exaggerated.</desc>
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#1d2a2f"/>
+            </marker>
+          </defs>
+          <rect x="0" y="0" width="480" height="410" fill="#ffffff"/>
+          <!-- ground -->
+          <rect x="0" y="370" width="480" height="7" fill="#c9d1cc"/>
+          <line x1="0" y1="370" x2="480" y2="370" stroke="#55646b" stroke-width="2"/>
+          <!-- floor area removed by the setback -->
+          <polygon points="300,270 300,70 252,70 252,95 258,95 258,120 264,120 264,145 270,145 270,170 276,170 276,195 282,195 282,220 288,220 288,245 294,245 294,270" fill="#f4d6cd" stroke="#a3321f" stroke-width="1" stroke-dasharray="3 3"/>
+          <!-- stepped building (every floor) -->
+          <polygon points="20,370 300,370 300,270 294,270 294,245 288,245 288,220 282,220 282,195 276,195 276,170 270,170 270,145 264,145 264,120 258,120 258,95 252,95 252,70 20,70" fill="#d9e3e8" stroke="#1d2a2f" stroke-width="1.5"/>
+          <g stroke="#9fb0b8" stroke-width="1">
+            <line x1="20" y1="345" x2="300" y2="345"/>
+            <line x1="20" y1="320" x2="300" y2="320"/>
+            <line x1="20" y1="295" x2="300" y2="295"/>
+            <line x1="20" y1="270" x2="294" y2="270"/>
+            <line x1="20" y1="245" x2="288" y2="245"/>
+            <line x1="20" y1="220" x2="282" y2="220"/>
+            <line x1="20" y1="195" x2="276" y2="195"/>
+            <line x1="20" y1="170" x2="270" y2="170"/>
+            <line x1="20" y1="145" x2="264" y2="145"/>
+            <line x1="20" y1="120" x2="258" y2="120"/>
+            <line x1="20" y1="95" x2="252" y2="95"/>
+          </g>
+          <!-- 40 ft line -->
+          <line x1="300" y1="270" x2="476" y2="270" stroke="#55646b" stroke-width="1" stroke-dasharray="4 4"/>
+          <!-- rear lot line -->
+          <line x1="360" y1="48" x2="360" y2="384" stroke="#55646b" stroke-width="1.5" stroke-dasharray="7 5"/>
+          <!-- yard line tick below grade -->
+          <line x1="300" y1="370" x2="300" y2="384" stroke="#55646b" stroke-width="1.5"/>
+          <!-- the setback limit: up the yard line to 40 ft, then 1 ft in per 10 ft up -->
+          <polyline points="300,370 300,270 252,70" fill="none" stroke="#1d5f7a" stroke-width="3" stroke-dasharray="9 5"/>
+          <!-- top dimension: 8 ft -->
+          <g stroke="#1d2a2f" stroke-width="1">
+            <line x1="252" y1="66" x2="252" y2="46"/>
+            <line x1="300" y1="66" x2="300" y2="46"/>
+            <line x1="254" y1="52" x2="298" y2="52" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+            <!-- yard dimension: 10 ft -->
+            <line x1="302" y1="354" x2="358" y2="354" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+            <!-- leader to the plane -->
+            <line x1="314" y1="157" x2="277" y2="160"/>
+          </g>
+          <circle cx="273.6" cy="160" r="3" fill="#1d5f7a"/>
+          <!-- labels on white -->
+          <g fill="#1d2a2f" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">
+            <text x="24" y="40">Top: 120 ft</text>
+            <text x="276" y="40" text-anchor="middle" font-weight="700">8 ft</text>
+            <text x="360" y="40" text-anchor="middle">Rear lot line</text>
+            <text x="318" y="152" font-weight="700" fill="#1d5f7a">Setback plane:</text>
+            <text x="318" y="171">leans in 1 ft for</text>
+            <text x="318" y="190">every 10 ft of height</text>
+            <text x="476" y="262" text-anchor="end">40 ft above grade</text>
+            <text x="476" y="320" text-anchor="end">Neighbor →</text>
+            <text x="330" y="323" text-anchor="middle">Yard</text>
+            <text x="330" y="343" text-anchor="middle" font-weight="700">10 ft</text>
+            <text x="24" y="402">Ground level (grade)</text>
+            <text x="296" y="402" text-anchor="end">Yard line</text>
+          </g>
+          <!-- label on the building -->
+          <text x="32" y="337" fill="#1d2a2f" stroke="#d9e3e8" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Building: 12 floors of 10 ft</text>
+        </svg>
+        <figcaption>Cross-section through the rear of the default building (120 ft, Honolulu apartment rule, every-floor stepping). The dashed blue line is the limit the rule sets: straight up at the required yard line to 40 ft above grade, then leaning inward 1 ft for every 10 ft of height, 8 ft at the top. Each floor steps in so its wall touches that line at the floor's top. The red wedge is the floor area the setback removes. Horizontal distances are drawn 2.4 times larger than vertical ones so the 1 ft steps are visible.</figcaption>
+      </figure>
+
+      <h3>The math</h3>
+      <p>The setback at the top of the building is <strong>D = ⌈(H − H₀) ÷ N⌉ ft</strong>, where H is the building's height and ⌈ ⌉ means "round up," following the code's "or portion thereof." A building no taller than H₀ has no extra setback.</p>
+      <p>The plane runs in a straight line from the yard line at height H₀ to D ft inside the yard line at the top. Each floor's walls must sit inside the plane at the floor's top, so a floor whose top is at height z is set back D × (z − H₀) ÷ (H − H₀) ft. When H − H₀ is a whole multiple of N, that is simply 1 ft for every N ft above H₀.</p>
+      <p><strong>Example.</strong> The default building is 120 ft tall, with 12 floors of 10 ft. D = (120 − 40) ÷ 10 = 8 ft. Floors 1 to 4 reach 40 ft and are not affected. The 5th floor, whose top is at 50 ft, steps in 1 ft, the 6th steps in 2 ft, and so on, up to 8 ft for the 12th floor.</p>
+
+      <h3>Smaller footprints and the gap</h3>
+      <p>Setbacks are measured from the required yard line, not from the building's wall. When the footprint is smaller than the largest legal one, the building already stands back from the yard lines by some extra distance, the gap. The setback only starts removing floor area once it uses up that gap. On each affected side, a floor is pulled in by its setback minus the gap, or not at all if the gap is larger.</p>
+      <p>This is a real design response: a slimmer building can rise farther before the setback reaches it.</p>
+      <p>When the rule applies only to the sides and rear, the upper floors pull away from those three edges but not from the street, so they are no longer centered on the lot.</p>
+
+      <h3>Presets</h3>
+      <p>The preset buttons fill in the three settings. Changing any setting by hand marks the rule as "Custom."</p>
+      <table class="stack">
+        <thead>
+          <tr><th scope="col">Preset</th><th scope="col">Starts at</th><th scope="col">Steps back</th><th scope="col">Applies to</th><th scope="col">Code</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Honolulu apartment (A-2, A-3, AMX-2, AMX-3), the default</th>
+            <td data-label="Starts at">40 ft</td>
+            <td data-label="Steps back">1 ft for every 10 ft</td>
+            <td data-label="Applies to">Sides and rear</td>
+            <td data-label="Code"><a href="https://codelibrary.amlegal.com/codes/honolulu/latest/honolulu/0-0-0-19614">LUO §21-3.80-1(c)(2), §21-3.90-1(c)(2); Fig. 21-3.3</a></td>
+          </tr>
+          <tr>
+            <th scope="row">Waikīkī (apartment and resort mixed-use precincts)</th>
+            <td data-label="Starts at">40 ft</td>
+            <td data-label="Steps back">1 ft for every 10 ft</td>
+            <td data-label="Applies to">All sides</td>
+            <td data-label="Code"><a href="https://codelibrary.amlegal.com/codes/honolulu/latest/honolulu/0-0-0-22132#JD_21-9.80-5">LUO §21-9.80-5(c)(2), §21-9.80-6(c)(2); Fig. 21-9.2</a></td>
+          </tr>
+          <tr>
+            <th scope="row">None</th>
+            <td data-label="Starts at">—</td>
+            <td data-label="Steps back">—</td>
+            <td data-label="Applies to">—</td>
+            <td data-label="Code">No height setback: the same as the baseline</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>In the simulator, Starts at ranges from 10 to 120 ft, and Steps back from 1 ft for every 1 ft to 1 ft for every 20 ft. The presets are Honolulu's rules. Choosing another city changes only the sun's path, not the rule.</p>
+    </section>
+
+    <!-- 3 -->
+    <section id="stepping">
+      <h2>3. How the building steps back</h2>
+      <p>The plane is a limit, not a design. A building can follow it closely, with a small step at every floor, or loosely, with a few larger steps. The "How it steps back" switch sets which:</p>
+      <ul>
+        <li><strong>Every floor (default).</strong> Each floor uses its own setback, so the building hugs the plane. This keeps the most floor area the rule allows, which is the generous reading, but it is not realistic to build (see the structural note below).</li>
+        <li><strong>Every 3 floors.</strong> Affected floors are grouped in blocks of 3, starting with the first affected floor. Each block uses its top floor's setback, the deepest in the block.</li>
+        <li><strong>Single step.</strong> Every affected floor uses the full top setback D, so the whole upper section is pushed back once: a plain box on a plain box.</li>
+      </ul>
+
+      <h3>Single step: the toy case</h3>
+      <p>Single step is kept on purpose as a toy case. It is the easiest form to understand, and it shows the rule's full depth at a glance. It is also realistic: of the three options, it is the cheapest to build. Because D grows with the building's total height, it also shows clearly that a taller building pushes its <em>entire</em> upper section farther in.</p>
+
+      <h3>The default building under each option</h3>
+      <p>Honolulu apartment rule, 10,000 sq ft square lot, 6,400 sq ft (80 × 80 ft) footprint, 120 ft and 12 floors, 10 ft yard. The baseline (no setback) has 76,800 sq ft of floor area and 76 estimated homes.</p>
+      <table class="stack">
+        <thead>
+          <tr><th scope="col">How it steps back</th><th scope="col">Setbacks, floors 5 to 12</th><th scope="col">Buildable floor area</th><th scope="col">Estimated homes</th><th scope="col">Step-backs</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Every floor</th>
+            <td data-label="Setbacks, floors 5 to 12">1, 2, 3 … 8 ft</td>
+            <td data-label="Buildable floor area">68,600 sq ft (−11%)</td>
+            <td data-label="Estimated homes">68 (−8)</td>
+            <td data-label="Step-backs">8</td>
+          </tr>
+          <tr>
+            <th scope="row">Every 3 floors</th>
+            <td data-label="Setbacks, floors 5 to 12">3 ft (floors 5–7), 6 ft (8–10), 8 ft (11–12)</td>
+            <td data-label="Buildable floor area">67,000 sq ft (−13%)</td>
+            <td data-label="Estimated homes">67 (−9)</td>
+            <td data-label="Step-backs">3</td>
+          </tr>
+          <tr>
+            <th scope="row">Single step</th>
+            <td data-label="Setbacks, floors 5 to 12">8 ft</td>
+            <td data-label="Buildable floor area">62,500 sq ft (−19%)</td>
+            <td data-label="Estimated homes">62 (−14)</td>
+            <td data-label="Step-backs">1</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>With the street on the south, an affected floor steps back on both sides and the rear, so a floor with setback s measures (80 − 2s) × (80 − s) ft. The exact totals are 68,568, 67,006, and 62,464 sq ft. The simulator rounds floor area to the nearest 100 sq ft.</p>
+
+      <h3>Why "every floor" is unrealistic: the structural note</h3>
+      <p>When a wall steps in, either the columns holding it up continue down through the floors below, or the wall sits on a heavy transfer beam or slab. Columns cost little floor area, a couple of square feet each per floor. Transfer structures are expensive and eat ceiling height. Each step also adds a terrace to waterproof, makes pipes and ducts offset, and stops floors from repeating.</p>
+      <p>In earthquake country, ASCE 7 (the national structural loads standard) treats a story more than 130% as wide as an adjacent story as a "vertical geometric irregularity," which triggers extra seismic design. Source: the NCSEA seismic guide (see <a href="#sources">Sources</a>).</p>
+      <p>No standard rule of thumb exists for the floor area these costs take, so the simulator does not model them. They are why "single step" and "every 3 floors" are realistic and "every floor" is not. The <strong>Step-backs</strong> output counts the steps, so you can see how many new roofs and possible transfer levels a design implies.</p>
+
+      <h3>Floors too small to build</h3>
+      <p>A <strong>floor plate</strong> is the area of a single floor. A floor smaller than the minimum workable floor plate (default 1,500 sq ft; see <a href="#assumption-min-plate">assumptions</a>) can't hold homes and isn't built. Setbacks never shrink as a building rises, so too-small floors are always at the top.</p>
+      <p>The top setback D depends on the building's height, so the simulator steps the floor count down from the requested count. It keeps the tallest building whose floors are all large enough, with the plane recomputed for that shorter height. The dropped floors are drawn as a red ghost labeled "too small to build," and the Floors output shows built versus requested floors.</p>
+    </section>
+
+    <!-- 4 -->
+    <section id="assumptions">
+      <h2>4. Assumptions</h2>
+      <p>These are the settings under "Assumptions" in the simulator's sidebar, plus the land price, which is a main input there. The "?" next to each control links to its row. Where no published source backs a default, the table says so.</p>
+      <table class="stack assumptions-table">
+        <thead>
+          <tr><th scope="col">Assumption</th><th scope="col">Default</th><th scope="col">What it means and why</th><th scope="col">Source</th></tr>
+        </thead>
+        <tbody>
+          <tr id="assumption-lot-shape">
+            <th scope="row">Lot shape</th>
+            <td data-default="lotShape" data-label="Default">Square</td>
+            <td data-label="What it means and why">The lot's proportions. Square is 1:1, so the default 10,000 sq ft lot is 100 × 100 ft. Wide 3:2 puts the long side on the street. Long 3:2 puts the short side on the street and runs deep. The building has no shape setting of its own: it fills the buildable area inside the yards, so it takes its shape from the lot.</td>
+            <td data-label="Source">Modeling choice</td>
+          </tr>
+          <tr id="assumption-street-side">
+            <th scope="row">Street side</th>
+            <td data-default="streetSide" data-label="Default">South</td>
+            <td data-label="What it means and why">Which lot edge faces the street. It matters for rules that apply to the sides and rear, which leave the street-facing wall alone. South gives the setback its largest effect on the shadow. See <a href="#street-side">Street side</a> below.</td>
+            <td data-label="Source">Modeling choice, generous to the rule</td>
+          </tr>
+          <tr id="assumption-yard">
+            <th scope="row">Required yard</th>
+            <td data-default="yard" data-label="Default">10 ft</td>
+            <td data-label="What it means and why">The open yard required between the lot line and the building, the same depth on all four sides. The setback plane starts at this yard line. Waikīkī's real front yards are larger; see <a href="#waikiki-yards">below</a>.</td>
+            <td data-label="Source">Honolulu LUO Table 21-3.3: 10 ft front, side, and rear yards in the apartment and apartment mixed-use districts, for uses other than single-unit, two-unit, or duplex dwellings</td>
+          </tr>
+          <tr id="assumption-house-distance">
+            <th scope="row">House distance from rear lot line</th>
+            <td data-default="houseDistance" data-label="Default">15 ft</td>
+            <td data-label="What it means and why">How far the neighbor house's near wall sits beyond the rear lot line (0 to 150 ft). With the default 10 ft yard, the house is 25 ft from the building's rear wall at ground level.</td>
+            <td data-label="Source">Modeling choice</td>
+          </tr>
+          <tr>
+            <th scope="row">Neighbor house size (fixed)</th>
+            <td data-label="Default">30 × 40 ft, 22 ft tall</td>
+            <td data-label="What it means and why">One two-story house with a flat roof for measuring: 30 ft wide along the rear lot line, 40 ft deep. It stands in for surrounding buildings. See <a href="#house">the house measure</a>.</td>
+            <td data-label="Source">Modeling choice</td>
+          </tr>
+          <tr id="assumption-floor-height">
+            <th scope="row">Floor-to-floor height</th>
+            <td data-default="floorHeight" data-label="Default">10 ft</td>
+            <td data-label="What it means and why">The height of each floor, the same for every floor including the ground floor (a simplification). Floors = requested height ÷ floor-to-floor height, rounded down, so 120 ft gives 12 floors.</td>
+            <td data-label="Source">Rule of thumb</td>
+          </tr>
+          <tr id="assumption-min-plate">
+            <th scope="row">Minimum floor plate</th>
+            <td data-default="minPlate" data-label="Default">1,500 sq ft</td>
+            <td data-label="What it means and why">The smallest floor that can hold homes: room for an elevator, two stairs, a corridor, and at least one home. Smaller floors are not built (<a href="#stepping">section 3</a>).</td>
+            <td data-label="Source">Rule of thumb, unsourced</td>
+          </tr>
+          <tr id="assumption-efficiency">
+            <th scope="row">Efficiency (net ÷ gross floor area)</th>
+            <td data-default="efficiency" data-label="Default">80%</td>
+            <td data-label="What it means and why">The share of floor area that becomes sellable or rentable space (net area). The rest goes to walls, corridors, stairs, elevators, and other shared space.</td>
+            <td data-label="Source">Rule of thumb</td>
+          </tr>
+          <tr id="assumption-avg-home">
+            <th scope="row">Average home size</th>
+            <td data-default="avgHome" data-label="Default">800 sq ft</td>
+            <td data-label="What it means and why">Net area per home. Estimated homes = net area ÷ average home size, rounded down.</td>
+            <td data-label="Source">Rule of thumb</td>
+          </tr>
+          <tr id="assumption-land-price">
+            <th scope="row">Land price</th>
+            <td data-default="landPrice" data-label="Default">$200 / sq ft of lot</td>
+            <td data-label="What it means and why">Dollars per square foot of lot, used only for land cost per home. It is a main input in the sidebar ($25 to $1,000). It does not change the percentage change in land cost per home; see <a href="#land-price">below</a>.</td>
+            <td data-label="Source">The author's figure</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3 id="street-side">Street side</h3>
+      <p>One lot edge is the front, facing the street (default south; north, east, and west are the other options). For rules that apply to the "sides and rear," such as Honolulu's apartment rule, the street-facing wall is exempt, so the street side decides which walls step back.</p>
+      <p>In the Northern Hemisphere, a building's shadow falls mostly to the north, especially in winter. With the street on the south, the setback lands on the north wall, so it trims the shadow as much as it can. That gives the rule its largest shadow benefit, which is why south is the default. With the street on the north, the north wall is exempt and the setback barely changes the shadow.</p>
+      <p>The neighbor house always sits behind the building, opposite the street, so turning the street also moves the house.</p>
+
+      <h3 id="waikiki-yards">Waikīkī's front yards</h3>
+      <p>Waikīkī's actual front yards are larger than 10 ft (averages of 15 to 20 ft), but the model uses one yard depth for all four sides. With the Waikīkī preset, the model's front wall and front setback plane therefore start closer to the street than they would in Waikīkī.</p>
+
+      <h3>Lot size, lot shape, and footprint</h3>
+      <p>The lot is a rectangle of 5,000, 10,000 (default), 20,000, or 40,000 sq ft. Its proportions come from the lot shape. With r = lot width along the street ÷ lot depth (1 for Square, 1.5 for Wide, 2/3 for Long), lot width = √(lot area × r) and lot depth = √(lot area ÷ r).</p>
+      <p>The footprint is a rectangle centered on the lot. The largest legal footprint fills the whole buildable area inside the yards: (lot width − 2 × yard) × (lot depth − 2 × yard). On the default lot that is 80 × 80 = 6,400 sq ft. A Wide 3:2 lot of 10,000 sq ft is about 122.5 × 81.6 ft, and its largest legal footprint is about 102.5 × 61.6 ft, or about 6,320 sq ft.</p>
+      <p>A smaller footprint shrinks the building evenly from all four sides, so it keeps an equal gap to the yard line on every side. The footprint slider runs from 2,000 sq ft (or less, if the largest legal footprint is smaller) to the largest legal footprint. It resets to the largest legal footprint whenever the lot shape, lot size, or yard changes, so each new lot starts with the building at the yard lines, where the setback has its full effect.</p>
+
+      <h3 id="land-price">Land price and the percentage change</h3>
+      <p>Land cost per home = land price × lot area ÷ estimated homes. A setback changes the number of homes, but not the land price or the lot area. So the percentage change in land cost per home depends only on the change in homes: it equals baseline homes ÷ scenario homes − 1.</p>
+      <p>In the default scenario that is 76 ÷ 68 − 1, about +12%, whether land costs $25 or $1,000 per sq ft of lot. The land price changes only the dollar amounts, so the percentage holds up even if the land price is uncertain.</p>
+    </section>
+
+    <!-- 5 -->
+    <section id="sun-and-shadow">
+      <h2>5. Sun and shadow</h2>
+
+      <h3>Where the sun is</h3>
+      <p>Sun positions come from SunCalc 2.1.4, a small open-source library (BSD-2 license). pybdshadow, a Python building-shadow tool, uses the same library through a Python port. For a place and time, SunCalc gives the sun's <strong>altitude</strong> (its angle above the horizon, corrected for the bending of light by the atmosphere) and <strong>azimuth</strong> (its compass direction, measured clockwise from north), plus sunrise and sunset. <a href="#verification">Section 8</a> shows how closely these match pvlib.</p>
+      <p>The city menu changes only the sun's path:</p>
+      <table class="stack">
+        <thead>
+          <tr><th scope="col">City</th><th scope="col">Latitude</th><th scope="col">Longitude</th><th scope="col">Time zone</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Honolulu (default)</th><td data-label="Latitude">21.3069</td><td data-label="Longitude">−157.8583</td><td data-label="Time zone">Pacific/Honolulu</td></tr>
+          <tr><th scope="row">Miami</th><td data-label="Latitude">25.7617</td><td data-label="Longitude">−80.1918</td><td data-label="Time zone">America/New_York</td></tr>
+          <tr><th scope="row">San Francisco</th><td data-label="Latitude">37.7749</td><td data-label="Longitude">−122.4194</td><td data-label="Time zone">America/Los_Angeles</td></tr>
+          <tr><th scope="row">New York City</th><td data-label="Latitude">40.7128</td><td data-label="Longitude">−74.0060</td><td data-label="Time zone">America/New_York</td></tr>
+          <tr><th scope="row">Seattle</th><td data-label="Latitude">47.6062</td><td data-label="Longitude">−122.3321</td><td data-label="Time zone">America/Los_Angeles</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Days and the time window</h3>
+      <p>There are three study days, all in 2026: the winter solstice (Dec 21, the default), the spring equinox (Mar 20), and the summer solstice (Jun 21). Winter is the default because it has the longest shadows, the worst case.</p>
+      <p>Each day's study window runs from one hour after sunrise to one hour before sunset. This is the window San Francisco uses for its shadow studies (Planning Code §295, Prop K). Times are local clock time, including daylight saving time where the city observes it. The time slider moves in 15-minute steps. The default is 2:00 pm, moved into the window if needed.</p>
+
+      <h3>How shadows are computed</h3>
+      <p>The ground is flat. Each built floor is treated as a box. A point h ft above the ground casts its shadow h ÷ tan(altitude) ft away from it, in the direction directly away from the sun.</p>
+      <p>A floor's shadow is the smallest convex shape (the "convex hull") that contains the shadows of its eight corners: four at the floor's bottom and four at its top. The building's shadow is the union of all its floors' shadows, computed with the polygon-clipping library.</p>
+      <p>This is exact geometry, not a pixel approximation. The shadow drawn in the 3D view is the same polygon the numbers are computed from, so the picture and the numbers agree.</p>
+      <p>If the sun is less than 2° above the horizon, the moment is skipped rather than producing an enormous shadow. That should not happen inside the window.</p>
+
+      <h3>Off-site shadow</h3>
+      <p><strong>Off-site shadow</strong> is the part of the building's shadow that falls outside its own lot: the building's shadow minus the lot. This is the shadow that neighbors and the street experience. Shadow on the building's own lot is not counted.</p>
+      <ul>
+        <li><strong>Shadow now</strong>: the off-site shadow at the selected time.</li>
+        <li><strong>Shadow, day average</strong>: the average off-site shadow over the window, sampled every 15 minutes.</li>
+      </ul>
+
+      <h3 id="house">The neighbor house: minutes in shadow</h3>
+      <p>One two-story house stands on the lot directly behind the building, across the rear lot line from the street. With the default south street, it sits to the north, which is where winter shadows fall. It is 30 ft wide (along the rear lot line), 40 ft deep, and 22 ft tall, and it is centered on the building's front-to-back axis. Its near wall sits 15 ft beyond the rear lot line by default. It moves with the street side and the lot's depth, so it is always the neighbor behind.</p>
+      <p><strong>House in shadow</strong> is the total number of minutes, within the day's window, that the building's shadow covers <strong>at least half of the house's roof</strong>:</p>
+      <ul>
+        <li><strong>Roof points.</strong> A 5 × 5 grid of 25 points spread evenly over the roof, at the roof's height of 22 ft.</li>
+        <li><strong>Shadow on the roof.</strong> The same method as above, but cast onto a flat plane at 22 ft instead of the ground. Only the part of the building above 22 ft counts. A point is shaded when it falls inside any floor's shadow on that plane.</li>
+        <li><strong>Sampling.</strong> Every minute across the window. The house counts as in shadow at a given minute when at least 13 of the 25 points are shaded. House in shadow is the number of such minutes.</li>
+        <li><strong>Baseline.</strong> The same count for the no-setback box. The change is shown in minutes.</li>
+      </ul>
+      <p>Why half the roof: the roof is easy to see change in the 3D view, and "at least half" avoids counting a sliver of shadow as the whole house. Walls and windows are not measured separately. The house's own shadow is ignored; only the tall building's shadow counts.</p>
+      <p>In the 3D view, the house darkens and shows an "in shadow" label at the moments it counts as in shadow, so the picture matches the minute count.</p>
+    </section>
+
+    <!-- 6 -->
+    <section id="outputs">
+      <h2>6. Outputs defined</h2>
+      <p>Floor-area outputs count built floors only. Each output tile shows a value and its change from the baseline.</p>
+      <dl>
+        <dt>Buildable floor area</dt>
+        <dd>The sum of the built floors' areas, also called gross floor area (GFA).</dd>
+        <dt>Estimated homes</dt>
+        <dd>Net area ÷ average home size, rounded down. Net (sellable or rentable) area = buildable floor area × efficiency. The change is shown as a count and a percentage.</dd>
+        <dt>Floors (built / requested)</dt>
+        <dd>Floors built versus floors requested by the height slider. Floors too small to build show up here.</dd>
+        <dt>Actual FAR</dt>
+        <dd>Floor area ratio: buildable floor area ÷ lot area. A FAR of 2.0 means the floor area is twice the lot area. "Actual" because this is what the building ends up with, not a zoning limit.</dd>
+        <dt>Land cost per home</dt>
+        <dd>Land price × lot area ÷ estimated homes. Shown as "—" when no homes fit.</dd>
+        <dt>Off-site shadow, now</dt>
+        <dd>The area of the building's shadow outside its lot at the selected time.</dd>
+        <dt>Off-site shadow, day average</dt>
+        <dd>The average of that area over the day's window, sampled every 15 minutes.</dd>
+        <dt>House in shadow</dt>
+        <dd>Minutes in the window when the building's shadow covers at least half the house's roof, shown in hours and minutes (for example, "1 h 35 min") when over an hour. The change is shown in minutes.</dd>
+        <dt>Step-backs</dt>
+        <dd>How many times the walls step in from one floor to the next. The baseline box has none. Each step is a new roof to waterproof and may need a transfer structure.</dd>
+      </dl>
+
+      <h3>Changes and rounding</h3>
+      <p>Changes are (scenario − baseline) ÷ baseline, shown as a whole-number percentage, with "−" for decreases and "+" for increases. Floor area and shadow are rounded to the nearest 100 sq ft, FAR to one decimal place, and dollars to the nearest $100.</p>
+
+      <h3>The headline</h3>
+      <p>The sentence above the tiles sums up the trade: the share of floor area and the number of homes the setback removes, how much the day-average off-site shadow shrinks, and how many fewer minutes the house spends in shadow. If the house is never shaded in either case, that part is left out.</p>
+      <p>A second line gives a ratio: square feet of floor area removed per square foot of day-average off-site shadow avoided. It is left out when no shadow is avoided.</p>
+    </section>
+
+    <!-- 7 -->
+    <section id="limitations">
+      <h2>7. Limitations</h2>
+      <ul>
+        <li><strong>Flat, empty ground.</strong> There is no terrain, and there are no real parcels or maps.</li>
+        <li><strong>One building and one stand-in neighbor.</strong> There are no surrounding buildings. Real neighbors cast their own shadows, which can overlap this building's; the simulator does not account for that.</li>
+        <li><strong>The house doesn't block the ground shadow.</strong> Off-site shadow is computed as if the house weren't there.</li>
+        <li><strong>House shade is measured on the roof only.</strong> Walls and windows are not measured.</li>
+        <li><strong>No zoning FAR caps, lot coverage limits, parking, or height limits.</strong> The tool isolates the setback by holding height and footprint fixed. In a real project, a FAR cap can bind before a setback does. If zoning allows less floor area than the setback leaves, the floor area the simulator shows as lost could not have been built anyway.</li>
+        <li><strong>No structural costs.</strong> The cost of step-backs is explained in <a href="#stepping">section 3</a> but not modeled.</li>
+        <li><strong>No shadows on building faces or terraces,</strong> including the building's own.</li>
+        <li><strong>A simple building.</strong> One rectangular footprint, centered on the lot, with walls facing north, south, east, and west, and the same floor-to-floor height on every floor, including the ground floor.</li>
+        <li><strong>One rule shape.</strong> Only a slanted plane measured from the yard line. Other forms, such as New York City's sky exposure planes measured from the street line, are not modeled. The presets are Honolulu's rules, whichever city is chosen.</li>
+        <li><strong>One cost signal.</strong> Land cost per home is the only cost output. There is no construction cost estimate and no verdict on whether a project is financially feasible.</li>
+      </ul>
+      <h3>Possible later additions</h3>
+      <p>These are recorded so this version doesn't close doors. None of them is built yet: surrounding buildings, rotating the building on its lot, real height setback and sky exposure plane rules from the other example cities (with citations), a page comparing height setback rules from different jurisdictions, and a link to a housing development feasibility model.</p>
+    </section>
+
+    <!-- 8 -->
+    <section id="verification">
+      <h2>8. Verification</h2>
+      <p>The shadow and floor-area math is the simulator's own code, so it was checked in two independent ways.</p>
+
+      <h3>Unit tests</h3>
+      <p>Automated tests, run with Node's built-in test runner, cover the model's calculation code. They include:</p>
+      <ul>
+        <li>the default scenario, worked out by hand (the table in <a href="#stepping">section 3</a>)</li>
+        <li>the Waikīkī preset, the "or portion thereof" rounding, footprints with a gap, and the cutoff for floors too small to build</li>
+        <li>lot shapes and footprints</li>
+        <li>shadow areas and directions under known suns (for example, an afternoon sun puts the shadow to the east)</li>
+        <li>the street side: turning the street and the sun together by 90° leaves every area and the house minutes unchanged</li>
+        <li>the house's 13-of-25 rule</li>
+        <li>the conversion of SunCalc's sun angles, and the time window</li>
+        <li>output formulas and rounding</li>
+      </ul>
+
+      <h3>Independent cross-check in Python</h3>
+      <p>A separate Python program recomputes the results with established tools and compares them with the simulator's. It was written from the model's stated rules, not by translating the JavaScript. It uses pvlib's implementation of the NREL Solar Position Algorithm (SPA) for sun positions, sunrise, and sunset, and shapely for polygon unions, areas, and the exact roof calculation. The shadow checks use the simulator's sun angles, which the first check tests on their own.</p>
+      <p>A Node script exports the test cases from the simulator's model: four building scenarios × five cities × three days × five times of day, for 300 cases. The times are the start and end of the window, 10:00 am, noon, and 2:00 pm. It also exports 60 house records (4 scenarios × 5 cities × 3 days), each with every minute of the day's window. The four scenarios are:</p>
+      <ul>
+        <li><strong>A</strong>: the default scenario.</li>
+        <li><strong>B</strong>: the default, with single-step stepping.</li>
+        <li><strong>C</strong>: the Waikīkī preset, 200 ft, on a 20,000 sq ft Wide 3:2 lot with the street on the west.</li>
+        <li><strong>D</strong>: a custom rule (starting at 45 ft, 1 ft for every 15 ft), 300 ft, on a 40,000 sq ft Long 3:2 lot with the street on the east, stepping every 3 floors.</li>
+      </ul>
+
+      <h3>Results of the last run</h3>
+      <p>Run on 2026-12-11 with Python 3.12.16, pvlib 0.16.1, and shapely 2.2.0. All five checks passed.</p>
+      <table class="stack">
+        <thead>
+          <tr><th scope="col">Check</th><th scope="col">What was compared</th><th scope="col">Worst result</th><th scope="col">Limit</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">1. Sun position (pass)</th>
+            <td data-label="What was compared">Altitude and azimuth against pvlib at 9,441 moments with the sun at least 5° up</td>
+            <td data-label="Worst result">Altitude off by 0.0105°; azimuth off by 0.1386°</td>
+            <td data-label="Limit">0.5°</td>
+          </tr>
+          <tr>
+            <th scope="row">2. Sunrise and sunset (pass)</th>
+            <td data-label="What was compared">30 sunrises and sunsets (5 cities × 3 days) against pvlib's SPA</td>
+            <td data-label="Worst result">1.479 minutes (Seattle, equinox sunset)</td>
+            <td data-label="Limit">2 minutes</td>
+          </tr>
+          <tr>
+            <th scope="row">3. Shadow areas (pass)</th>
+            <td data-label="What was compared">Total and off-site shadow area in all 300 cases against shapely</td>
+            <td data-label="Worst result">0.0000% (no difference at four decimal places)</td>
+            <td data-label="Limit">0.5%</td>
+          </tr>
+          <tr>
+            <th scope="row">4. House minutes, same rule (pass)</th>
+            <td data-label="What was compared">The 5 × 5 roof-grid rule, rebuilt independently in Python, for all 60 scenario-city-days</td>
+            <td data-label="Worst result">0 minutes: identical totals</td>
+            <td data-label="Limit">2 minutes</td>
+          </tr>
+          <tr>
+            <th scope="row">5. House minutes, exact roof (pass)</th>
+            <td data-label="What was compared">The grid rule against an exact calculation of the roof's shaded share, minute by minute, for all 60 scenario-city-days</td>
+            <td data-label="Worst result">75 one-minute samples disagreed; at every one, the exact shaded share was within 0.0559 of one half (worst: 55.6% shaded)</td>
+            <td data-label="Limit">Disagreements only within 0.1 of one half</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>The program's summary, quoted from <code>tools/verify/LAST_RUN.md</code>:</p>
+<pre><code>Date: 2026-12-11. Versions: python 3.12.16, pvlib 0.16.1, shapely 2.2.0.
+
+PASS  1 sun vs pvlib (9441 samples, alt&gt;=5): worst elevation 0.0105 deg at minutes miami/equinox 2026-03-20T22:32:00.000Z; worst azimuth 0.1386 deg at minutes honolulu/summer 2026-06-21T22:34:00.000Z (limit 0.5)
+PASS  2 sunrise/sunset vs SPA (30 events): worst 1.479 min at seattle/equinox sunset (limit 2)
+PASS  3 shadow areas vs shapely (300 cases x total+offsite): worst rel diff 0.0000% at A/miami/summer 2026-06-21T18:00:00.000Z offsite: py 4.70 vs js 4.70 (limit 0.5%)
+PASS  4 house minutes, grid replica (60 scenario-city-days): worst gap 0 min at A/honolulu/winter: replica 265 vs js 265 (limit 2)
+PASS  5 house minutes, exact polygon (60 scenario-city-days, 75 disagreeing minutes): worst |fraction-0.5| among disagreements 0.0559 at D/honolulu/summer 2026-06-21T21:07:00.000Z (fraction 0.556) (band 0.1)
+INFO  5 largest minute-total gap, exact vs JS: 21 min at B/nyc/winter: exact 349 vs js 328; 1 of 60 records differ by more than 15 min
+ALL CHECKS PASSED</code></pre>
+
+      <h3>What the house check means</h3>
+      <p>The model decides "at least half the roof is shaded" by counting grid points: if 13 or more of the 25 points are shaded, the minute counts. Check 5 compares that with an exact calculation of the shaded share of the roof. The two methods can only give different answers when the roof is close to half shaded, where a grid point or two can tip the count one way while the exact share tips the other. The check passes when every disagreement happens within 0.1 of one half; the worst was 0.0559.</p>
+      <p>Those near-threshold minutes can add up over a day. In 59 of the 60 scenario-city-days, the day's total differed from the exact method's by 15 minutes or less. The largest difference was 21 minutes: scenario B, New York City, winter solstice, with 349 minutes by the exact method and 328 in the model. On that day, for at least 21 minutes, the exact calculation found the roof just over half shaded (no more than about 56%), while the grid counted 12 or fewer of its 25 points.</p>
+      <p>That gap comes from the grid approximation near the 50% threshold, not from an error in the shadow geometry: the sun angles, sunrise and sunset times, and shadow areas all matched within the stated tolerances. The original plan was to require the day totals to agree within a few minutes. Because totals can drift on days like this one, the check was set on where the two methods disagree instead, and the largest total gap is reported alongside it. In short, House in shadow is a close approximation, and it is least precise on days when the roof stays near half shaded for a long time.</p>
+      <p>To run the checks yourself, see <a href="#repository">Code and updates</a>.</p>
+    </section>
+
+    <!-- 9 -->
+    <section id="sources">
+      <h2>9. Sources</h2>
+      <h3>Honolulu code</h3>
+      <ul>
+        <li><a href="https://codelibrary.amlegal.com/codes/honolulu/latest/honolulu/0-0-0-19614">LUO §21-3.80-1(c)(2), §21-3.90-1(c)(2); Fig. 21-3.3</a>: the Honolulu apartment preset. Honolulu LUO §21-3.80-1 and §21-3.90-1 cover apartment and apartment mixed-use height setbacks, and Table 21-3.3 sets their yards.</li>
+        <li><a href="https://codelibrary.amlegal.com/codes/honolulu/latest/honolulu/0-0-0-19741#JD_FIGURE21-3.3">Honolulu LUO Figure 21-3.3</a>: the slanted plane for the apartment districts.</li>
+        <li><a href="https://codelibrary.amlegal.com/codes/honolulu/latest/honolulu/0-0-0-22132#JD_21-9.80-5">LUO §21-9.80-5(c)(2), §21-9.80-6(c)(2); Fig. 21-9.2</a>: the Waikīkī preset. Honolulu LUO §21-9.80-5 covers the Waikīkī apartment precinct; Figure 21-9.2 shows its plane.</li>
+        <li><a href="https://hnldoc.ehawaii.gov/hnldoc/document-download?id=27136">Honolulu Bill 6 (2026), CD1</a> (background).</li>
+      </ul>
+      <h3>Method and standards</h3>
+      <ul>
+        <li><a href="https://sfplanning.org/resource/shadow-analysis-procedures-and-scope-requirements">San Francisco shadow analysis procedures</a> (Planning Code §295, Prop K): the study window, one hour after sunrise to one hour before sunset.</li>
+        <li><a href="https://www.ncsea.com/app/uploads/2024/02/Seismic-Guide.pdf">NCSEA seismic guide</a>: ASCE 7's vertical geometric irregularity.</li>
+        <li><a href="https://zr.planning.nyc.gov/node/18077">New York City sky exposure planes</a> (background).</li>
+      </ul>
+      <h3>Software</h3>
+      <ul>
+        <li><a href="https://github.com/mourner/suncalc">SunCalc</a> 2.1.4 (BSD-2 license): sun positions, sunrise, and sunset in the simulator.</li>
+        <li><a href="https://github.com/mfogel/polygon-clipping">polygon-clipping</a> 0.15.7 (MIT license): shadow unions and the off-site subtraction in the simulator.</li>
+        <li><a href="https://threejs.org">three.js</a> 0.187.0 (MIT license): the 3D view.</li>
+        <li><a href="https://pvlib-python.readthedocs.io">pvlib</a>: sun positions, sunrise, and sunset in the cross-check.</li>
+        <li><a href="https://shapely.readthedocs.io">shapely</a>: shadow polygons and areas in the cross-check.</li>
+        <li><a href="https://github.com/ni1o1/pybdshadow">pybdshadow</a>: a reference, not a dependency.</li>
+      </ul>
+    </section>
+
+    <!-- 10 -->
+    <section id="repository">
+      <h2>10. Code and updates</h2>
+      <p>The source code, tests, and verification scripts are on GitHub: <a href="https://github.com/%3Cowner%3E/shadow-study">https://github.com/&lt;owner&gt;/shadow-study</a></p>
+      <h3>Run it on your computer</h3>
+      <p>The site is plain HTML, CSS, and JavaScript with no build step. Serve the repository folder with any static web server, for example:</p>
+<pre><code>python -m http.server 8000</code></pre>
+      <p>Then open http://localhost:8000 in a browser.</p>
+      <h3>Run the tests</h3>
+<pre><code>npm test</code></pre>
+      <p>This runs the unit tests with Node's built-in test runner (Node 22). There are no packages to install.</p>
+      <h3>Run the Python cross-check</h3>
+<pre><code>conda env create -f tools/verify/environment.yml
+node tools/verify/export_cases.js
+conda run -n shadow-verify python tools/verify/verify.py</code></pre>
+      <p>The first command creates the Python environment (Python 3.12 with pvlib, shapely, numpy, and pandas) and is needed only once. The second exports the test cases from the simulator's model. The third runs the five checks; the last run's summary is kept in <code>tools/verify/LAST_RUN.md</code>.</p>
+      <p class="updated">Last updated 2026-12-11</p>
+    </section>
+  </main>
+</body>
+</html>
