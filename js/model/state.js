@@ -30,7 +30,7 @@ export const OPTIONS = {
   lotShape: ['square', 'wide', 'long'],
   streetSide: ['N', 'E', 'S', 'W'],
   appliesTo: ['sides-rear', 'all'],
-  stepping: ['every-floor', 'every-3', 'single'],
+  stepping: ['single', 'every-10', 'every-5', 'every-3', 'every-floor'],
   day: ['winter', 'equinox', 'summer'],
   preset: ['honolulu-apartment', 'waikiki', 'none', 'custom'],
   city: CITIES.map(c => c.id),

@@ -25,6 +25,22 @@ test('single step: 62,464 sq ft', () => {
   const m = buildMassing({ ...base, stepping: 'single' });
   assert.equal(m.gfa, 62464); assert.equal(m.stepBacks, 1);
 });
+test('every 5 floors: 5 ft for floors 5-9, 8 ft for 10-12, 65,674 sq ft', () => {
+  const m = buildMassing({ ...base, stepping: 'every-5' });
+  assert.deepEqual(m.floors.map(f => f.area),
+    [6400, 6400, 6400, 6400, 5250, 5250, 5250, 5250, 5250, 4608, 4608, 4608]);
+  assert.equal(m.gfa, 65674); assert.equal(m.stepBacks, 2);
+});
+test('every 10 floors: one block covers all 8 affected floors of the default, like single step', () => {
+  const m = buildMassing({ ...base, stepping: 'every-10' });
+  assert.equal(m.gfa, 62464); assert.equal(m.stepBacks, 1);
+});
+test('every 10 floors at 200 ft: 10 ft for floors 5-14, 16 ft for 15-20', () => {
+  const m = buildMassing({ ...base, height: 200, stepping: 'every-10' });
+  assert.equal(m.builtFloors, 20); assert.equal(m.topSetback, 16);
+  assert.equal(m.gfa, 86032); assert.equal(m.stepBacks, 2);
+  assert.equal(buildMassing({ ...base, height: 200, stepping: 'single' }).gfa, 74752);
+});
 test('baseline box: 76,800 sq ft', () => {
   const m = buildMassing({ ...base, rule: null });
   assert.equal(m.gfa, 76800); assert.equal(m.stepBacks, 0); assert.equal(m.topSetback, 0);

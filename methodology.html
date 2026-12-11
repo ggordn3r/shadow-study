@@ -188,13 +188,13 @@
       <h2>3. How the building steps back</h2>
       <p>The plane is a limit, not a design. A building can follow it closely, with a small step at every floor, or loosely, with a few larger steps. The "How it steps back" switch sets which:</p>
       <ul>
-        <li><strong>Every floor (default).</strong> Each floor uses its own setback, so the building hugs the plane. This keeps the most floor area the rule allows, which is the generous reading, but it is not realistic to build (see the structural note below).</li>
-        <li><strong>Every 3 floors.</strong> Affected floors are grouped in blocks of 3, starting with the first affected floor. Each block uses its top floor's setback, the deepest in the block.</li>
         <li><strong>Single step.</strong> Every affected floor uses the full top setback D, so the whole upper section is pushed back once: a plain box on a plain box.</li>
+        <li><strong>Every 10, 5, or 3 floors.</strong> Affected floors are grouped in blocks of 10, 5, or 3, starting with the first affected floor. Each block uses its top floor's setback, the deepest in the block. When all the affected floors fit in one block, the result is the same as a single step.</li>
+        <li><strong>Every floor (default).</strong> Each floor uses its own setback, so the building hugs the plane. This keeps the most floor area the rule allows, which is the generous reading, but it is not realistic to build (see the structural note below).</li>
       </ul>
 
       <h3>Single step: the toy case</h3>
-      <p>Single step is kept on purpose as a toy case. It is the easiest form to understand, and it shows the rule's full depth at a glance. It is also realistic: of the three options, it is the cheapest to build. Because D grows with the building's total height, it also shows clearly that a taller building pushes its <em>entire</em> upper section farther in.</p>
+      <p>Single step is kept on purpose as a toy case. It is the easiest form to understand, and it shows the rule's full depth at a glance. It is also realistic: of all the options, it is the cheapest to build. Because D grows with the building's total height, it also shows clearly that a taller building pushes its <em>entire</em> upper section farther in.</p>
 
       <h3>The default building under each option</h3>
       <p>Honolulu apartment rule, 10,000 sq ft square lot, 6,400 sq ft (80 × 80 ft) footprint, 120 ft and 12 floors, 10 ft yard. The baseline (no setback) has 76,800 sq ft of floor area and 76 estimated homes.</p>
@@ -204,11 +204,25 @@
         </thead>
         <tbody>
           <tr>
-            <th scope="row">Every floor</th>
-            <td data-label="Setbacks, floors 5 to 12">1, 2, 3 … 8 ft</td>
-            <td data-label="Buildable floor area">68,600 sq ft (−11%)</td>
-            <td data-label="Estimated homes">68 (−8)</td>
-            <td data-label="Step-backs">8</td>
+            <th scope="row">Single step</th>
+            <td data-label="Setbacks, floors 5 to 12">8 ft</td>
+            <td data-label="Buildable floor area">62,500 sq ft (−19%)</td>
+            <td data-label="Estimated homes">62 (−14)</td>
+            <td data-label="Step-backs">1</td>
+          </tr>
+          <tr>
+            <th scope="row">Every 10 floors</th>
+            <td data-label="Setbacks, floors 5 to 12">8 ft (all 8 affected floors fit in one block)</td>
+            <td data-label="Buildable floor area">62,500 sq ft (−19%)</td>
+            <td data-label="Estimated homes">62 (−14)</td>
+            <td data-label="Step-backs">1</td>
+          </tr>
+          <tr>
+            <th scope="row">Every 5 floors</th>
+            <td data-label="Setbacks, floors 5 to 12">5 ft (floors 5–9), 8 ft (10–12)</td>
+            <td data-label="Buildable floor area">65,700 sq ft (−14%)</td>
+            <td data-label="Estimated homes">65 (−11)</td>
+            <td data-label="Step-backs">2</td>
           </tr>
           <tr>
             <th scope="row">Every 3 floors</th>
@@ -218,20 +232,20 @@
             <td data-label="Step-backs">3</td>
           </tr>
           <tr>
-            <th scope="row">Single step</th>
-            <td data-label="Setbacks, floors 5 to 12">8 ft</td>
-            <td data-label="Buildable floor area">62,500 sq ft (−19%)</td>
-            <td data-label="Estimated homes">62 (−14)</td>
-            <td data-label="Step-backs">1</td>
+            <th scope="row">Every floor</th>
+            <td data-label="Setbacks, floors 5 to 12">1, 2, 3 … 8 ft</td>
+            <td data-label="Buildable floor area">68,600 sq ft (−11%)</td>
+            <td data-label="Estimated homes">68 (−8)</td>
+            <td data-label="Step-backs">8</td>
           </tr>
         </tbody>
       </table>
-      <p>With the street on the south, an affected floor steps back on both sides and the rear, so a floor with setback s measures (80 − 2s) × (80 − s) ft. The exact totals are 68,568, 67,006, and 62,464 sq ft. The simulator rounds floor area to the nearest 100 sq ft.</p>
+      <p>With the street on the south, an affected floor steps back on both sides and the rear, so a floor with setback s measures (80 − 2s) × (80 − s) ft. The exact totals are 62,464 sq ft (single step and every 10 floors), 65,674, 67,006, and 68,568 sq ft. On a taller building, every 10 floors differs from a single step: at 200 ft (20 floors), it gives 86,032 sq ft against 74,752. The simulator rounds floor area to the nearest 100 sq ft.</p>
 
       <h3>Why "every floor" is unrealistic: the structural note</h3>
       <p>When a wall steps in, either the columns holding it up continue down through the floors below, or the wall sits on a heavy transfer beam or slab. Columns cost little floor area, a couple of square feet each per floor. Transfer structures are expensive and eat ceiling height. Each step also adds a terrace to waterproof, makes pipes and ducts offset, and stops floors from repeating.</p>
       <p>In earthquake country, ASCE 7 (the national structural loads standard) treats a story more than 130% as wide as an adjacent story as a "vertical geometric irregularity," which triggers extra seismic design. Source: the NCSEA seismic guide (see <a href="#sources">Sources</a>).</p>
-      <p>No standard rule of thumb exists for the floor area these costs take, so the simulator does not model them. They are why "single step" and "every 3 floors" are realistic and "every floor" is not. The <strong>Step-backs</strong> output counts the steps, so you can see how many new roofs and possible transfer levels a design implies.</p>
+      <p>No standard rule of thumb exists for the floor area these costs take, so the simulator does not model them. They are why a single step, or a step every 3, 5, or 10 floors, is realistic and a step at every floor is not. The <strong>Step-backs</strong> output counts the steps, so you can see how many new roofs and possible transfer levels a design implies.</p>
 
       <h3>Floors too small to build</h3>
       <p>A <strong>floor plate</strong> is the area of a single floor. A floor smaller than the minimum workable floor plate (default 1,500 sq ft; see <a href="#assumption-min-plate">assumptions</a>) can't hold homes and isn't built. Setbacks never shrink as a building rises, so too-small floors are always at the top.</p>

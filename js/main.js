@@ -72,7 +72,10 @@ function startPlay() {
   update();
 }
 
-const controls = createControls(document.getElementById('sidebar'), {
+const controls = createControls({
+  sidebar: document.getElementById('sidebar'),
+  topbar: document.getElementById('topbar'),
+}, {
   onChange(key, value, { live = false } = {}) {
     if (key !== 'time') stopPlay();
     state = applyChange(state, key, value);

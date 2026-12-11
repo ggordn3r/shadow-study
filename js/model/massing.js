@@ -3,6 +3,10 @@
 import { lotDims, buildingRect } from './site.js';
 import { topSetback, setbackAt, affectedEdges } from './rules.js';
 
+// Floors per step for each "How it steps back" option. 'single' is not a block size:
+// every affected floor takes the full top setback D.
+const STEP_BLOCK = { 'every-floor': 1, 'every-3': 3, 'every-5': 5, 'every-10': 10 };
+
 // Raw setback for each floor index in [from, to) under a plane for a building of height H.
 function floorSetbacks(rule, stepping, H, f, from, to) {
   const out = [];
@@ -15,15 +19,17 @@ function floorSetbacks(rule, stepping, H, f, from, to) {
   if (stepping === 'single') {
     const top = topSetback(rule, H);
     for (let i = from; i < to; i++) out.push(affected(i) ? top : 0);
-  } else if (stepping === 'every-3') {
-    // Blocks of 3 affected floors, starting at the first affected floor.
+  } else if ((STEP_BLOCK[stepping] ?? 1) > 1) {
+    // Blocks of n affected floors, starting at the first affected floor.
+    // Each block uses its deepest setback, which is its top floor's.
+    const n = STEP_BLOCK[stepping];
     let first = 0;
     while (!affected(first)) first++;
     for (let i = from; i < to; i++) {
       if (!affected(i)) { out.push(0); continue; }
-      const start = first + 3 * Math.floor((i - first) / 3);
+      const start = first + n * Math.floor((i - first) / n);
       let s = 0;
-      for (let j = start; j < Math.min(start + 3, Math.round(H / f)); j++) if (affected(j)) s = Math.max(s, raw(j));
+      for (let j = start; j < Math.min(start + n, Math.round(H / f)); j++) if (affected(j)) s = Math.max(s, raw(j));
       out.push(s);
     }
   } else {

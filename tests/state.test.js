@@ -34,6 +34,13 @@ test('share link round trip', () => {
               day: 'summer', time: 600, streetSide: 'W', efficiency: 0.75, footprint: 5000 };
   assert.deepEqual(queryToState('?' + stateToQuery(s)), s);
 });
+test('every 5 and every 10 floors survive a share link', () => {
+  for (const stepping of ['every-5', 'every-10']) {
+    const s = { ...DEFAULT_STATE, stepping };
+    assert.equal(stateToQuery(s), `step=${stepping}`);
+    assert.deepEqual(queryToState('?' + stateToQuery(s)), s);
+  }
+});
 test('the default state writes an empty query', () => assert.equal(stateToQuery(DEFAULT_STATE), ''));
 test('assumption list matches the defaults', () => {
   const show = Object.fromEntries(ASSUMPTIONS.map(a => [a.key, a.display(DEFAULT_STATE[a.key])]));

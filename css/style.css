@@ -36,14 +36,30 @@ h1 { font-size: 1.9rem; line-height: 1.2; margin: .5rem 0 .25rem; }
 .subtitle { font-size: 1.1rem; color: var(--muted); margin-top: 0; }
 .intro p { max-width: 70ch; }
 
-.sim { display: grid; grid-template-columns: 1fr 2fr; gap: 1.25rem; margin: 1.5rem 0; align-items: start; }
+/* Top bar: site and sun controls across the full width, above the sidebar and the view. */
+.topbar {
+  display: flex; flex-wrap: wrap; gap: .25rem 2rem; margin-top: 1.5rem;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: .75rem 1rem;
+}
+.topbar .group { flex: 2 1 20rem; min-width: 0; }
+.topbar .group:last-child { flex-grow: 3; }
+.topbar h2 { font-size: 1rem; margin: 0; border-bottom: 1px solid var(--line); padding-bottom: .2rem; }
+.topbar .fields { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.topbar .field { flex: 1 1 8rem; margin: .45rem 0 0; }
+.topbar .field.time { flex: 3 1 17rem; }
+.row .readout { display: inline; min-width: 4.6rem; text-align: right; white-space: nowrap; }
+
+.sim { display: grid; grid-template-columns: 1fr 2fr; gap: 1.25rem; margin: 1rem 0 1.5rem; align-items: start; }
 @media (max-width: 900px) { .sim { grid-template-columns: 1fr; } }
 
 .sidebar { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
 .view { min-height: 420px; background: #e9ede9; border: 1px dashed var(--line); border-radius: 8px; position: relative; overflow: hidden; }
-/* Side by side (wider than 900 px): the view stays in sight while the sidebar scrolls. */
+/* Side by side (wider than 900 px): the view matches the sidebar's height, up to the height of the
+   window. When the sidebar is taller than that (Assumptions open), the view stays in sight. */
 @media not all and (max-width: 900px) {
-  .view { position: sticky; top: 1rem; height: min(75vh, 640px); }
+  .sim { align-items: stretch; }
+  .sidebar { align-self: start; }
+  .view { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); }
 }
 .sidebar h2 { font-size: 1rem; margin: 1.1rem 0 .4rem; border-bottom: 1px solid var(--line); padding-bottom: .2rem; }
 .sidebar h2:first-child { margin-top: 0; }
@@ -53,6 +69,12 @@ h1 { font-size: 1.9rem; line-height: 1.2; margin: .5rem 0 .25rem; }
 .field select, .field input[type="range"] { width: 100%; }
 .field select { padding: .35rem; font: inherit; }
 .readout { display: block; color: var(--muted); font-size: .9rem; }
+/* Sliders: the value sits on the label's line, right-aligned, to keep the sidebar short. */
+.field.range { display: grid; grid-template-columns: auto 1fr; column-gap: .75rem; align-items: baseline; }
+.field.range > label { grid-column: 1; }
+.field.range > .readout { grid-column: 2; grid-row: 1; text-align: right; }
+.field.range > input { grid-column: 1 / -1; }
+.sidebar .seg button { padding: .25rem .5rem; font-size: .9rem; }
 fieldset.field { border: 0; padding: 0; margin: .6rem 0; }
 .radios label { display: inline-block; margin-right: 1rem; font-weight: 400; }
 input:disabled, select:disabled { opacity: .5; }

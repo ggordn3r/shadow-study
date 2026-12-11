@@ -117,8 +117,9 @@ Top to bottom:
    - How setbacks reduce buildable area and feasibility: every foot of
      setback comes off every affected floor, so land cost is spread over
      fewer homes, and step-backs add construction complexity.
-3. **The simulator.** Sidebar on the left (1/3 width) and the 3D view on the
-   right (2/3 width).
+3. **The simulator.** A full-width top bar (location, lot size, day, time),
+   then the sidebar on the left (1/3 width) and the 3D view on the right
+   (2/3 width), about the same height.
 4. **Outputs.** A headline sentence followed by output tiles with deltas.
 5. **One line pointing to the methodology page,** for example "How this works:
    assumptions, rules, and sources →". No methodology text on this page
@@ -133,8 +134,8 @@ each with an anchor so the simulator can link straight to it:
 2. **Height setback rules.** The rule model (section 7.3) in words, with a
    simple diagram (an inline SVG section drawing is fine). Each preset with
    its exact code citation and a link to the code.
-3. **How the building steps back.** Every floor vs. every 3 floors vs. one
-   step, and why "every floor" is the generous but unrealistic case. This
+3. **How the building steps back.** One step vs. every 10, 5, or 3 floors
+   vs. every floor, and why "every floor" is the generous but unrealistic case. This
    includes the structural cost note (section 7.4).
 4. **Assumptions.** A table: each assumption, its default, why, and its
    source or "rule of thumb." This includes yards, street side (with the
@@ -300,14 +301,18 @@ this is exactly (z − H₀)/N. A floor's walls must sit inside the plane at the
 floor's top, so floor *i* needs sᵢ = s((i+1)·f) whenever (i+1)·f > H₀.
 
 **"How it steps back"** controls how the building follows the plane. It is a
-visible three-way switch (segmented buttons), not a dropdown, so all three
-options are always in view:
+visible switch (segmented buttons), not a dropdown, so all five options are
+always in view. They run from the coarsest to the finest: Single step, Every
+10 floors, Every 5 floors, Every 3 floors, Every floor. (Every 5 and every 10
+were added after launch, on 2026-12-11.)
 
 - **Every floor (default):** each floor uses its own sᵢ. This is the most
   floor area the rule allows (generous), but not realistic to build.
-- **Every 3 floors:** affected floors are grouped in blocks of 3, starting
-  with the first affected floor. Each block uses the largest sᵢ in it, which
-  is its top floor's.
+- **Every 10, 5, or 3 floors:** affected floors are grouped in blocks of 10,
+  5, or 3, starting with the first affected floor. Each block uses the
+  largest sᵢ in it, which is its top floor's. When every affected floor fits
+  in one block, the result equals a single step (every 10 floors on the
+  default 12-floor building).
 - **Single step:** every affected floor uses D, the deepest setback, so the
   whole upper section is pushed back once, as a plain box on a plain box.
   The user wants this kept as a **toy case**: it is the easiest form to
@@ -373,8 +378,8 @@ geometric irregularity," which triggers extra seismic design. Source: the
 NCSEA seismic guide.
 
 No standard rule of thumb exists for the floor area lost, so none is modeled.
-This explains why "single step" and "every 3 floors" are realistic and "every
-floor" is not.
+This explains why a single step, or a step every 3, 5, or 10 floors, is
+realistic and a step at every floor is not.
 
 ### 7.5 Floor area, homes, and cost outputs
 
@@ -467,25 +472,26 @@ shadow covers **at least half of the house's roof**.
 
 ## 8. Simulator interface
 
-### 8.1 Sidebar (left 1/3)
+### 8.1 Top bar (full width) and sidebar (left 1/3)
 
 ```
-Location       [Honolulu ▾]
-Lot size       [10,000 sq ft ▾]
-Footprint      ──────●  6,400 sq ft   (max for this lot)
-Height         ───●────  120 ft (12 floors)
-Land price     ──●─────  $200 / sq ft of lot
+Top bar
+  Site   Location [Honolulu ▾]   Lot size [10,000 sq ft ▾]
+  Sun    Day [Winter solstice ▾]   Time ─────●───  2:00 pm  [▶]
+
+Sidebar
+Building and land
+  Footprint      ──────●  6,400 sq ft   (max for this lot)
+  Height         ───●────  120 ft (12 floors)
+  Land price     ──●─────  $200 / sq ft of lot
 
 Height setback
   Preset       [Honolulu apartment] [Waikīkī] [None]
   Starts at    ──●──────  40 ft
   Steps back   1 ft for every ──●── 10 ft of height
   Applies to   (•) Sides & rear  ( ) All sides
-  How it steps back [Every floor | Every 3 floors | Single step]
-
-Sun
-  Day          [Winter solstice ▾]
-  Time         ─────●───  2:00 pm   [▶]
+  How it steps back [Single step | Every 10 floors | Every 5 floors |
+                     Every 3 floors | Every floor]
 
 ▸ Assumptions (collapsed)                       What are these? →
   Site:      Lot shape [Square | Wide 3:2 | Long 3:2]
@@ -572,7 +578,7 @@ Invalid values fall back to defaults.
 
 ### 8.5 Layout and access
 
-- Below about 900 px wide, the sidebar stacks above the view.
+- Below about 900 px wide, the top bar, the sidebar, and the view stack.
 - Every control has a visible label, a value readout, and keyboard support
   (native range inputs and selects).
 - All outputs are text, so nothing is conveyed only by the picture.
@@ -706,7 +712,10 @@ tests, and how to run the Python cross-check.
 - Build approach A (all in the browser in JavaScript; Python for verification
   only).
 - Sidebar 1/3, isometric 3D view 2/3, outputs below. Square footprint by
-  default.
+  default. After launch (2026-12-11): location, lot size, and the sun controls
+  moved to a full-width top bar so the sidebar and the view are about the
+  same height, and the view stretches to the sidebar's height (up to the
+  window's).
 - **Two pages:** the simulator, and a separate methodology page for
   assumptions and method.
 - **The Waikīkī rule** is at LUO §21-9.80-5(c)(2), which the user supplied.
