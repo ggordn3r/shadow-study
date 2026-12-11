@@ -10,11 +10,14 @@ export function shadowOffset(h, sun) {
   return [-h * cot * sx, -h * cot * sy];
 }
 
+// Snap away float noise (~1e-15) so near-equal coordinates sort and dedupe as equal.
+const snap = (v) => Math.round(v * 1e9) / 1e9;
+
 const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
 
 // Monotone chain; counterclockwise, open, no collinear points or duplicates.
 export function convexHull(points) {
-  const pts = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const pts = points.map(([x, y]) => [snap(x), snap(y)]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
     .filter((p, i, arr) => i === 0 || p[0] !== arr[i - 1][0] || p[1] !== arr[i - 1][1]);
   if (pts.length < 3) return pts;
   const build = (list) => {
