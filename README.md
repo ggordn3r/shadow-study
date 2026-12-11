@@ -84,3 +84,9 @@ tools/vendor.sh                vendoring script
 vendor/                        third-party libraries
 docs/superpowers/              design spec and implementation plan
 ```
+
+## License
+
+The project's own code and documentation are released under the
+[MIT License](LICENSE). The vendored libraries in `vendor/` keep their own
+licenses, listed in [vendor/README.md](vendor/README.md).
