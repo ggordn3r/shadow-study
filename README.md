@@ -10,8 +10,9 @@ install.
 
 ## Pages
 
-- `index.html`: the simulator. Pick a city's rules or set your own, adjust the
-  lot and setback, and see the massing, shadows, floor area and homes.
+- `index.html`: the simulator. Start from one of Honolulu's setback rules or set
+  your own, pick a location (which sets only the sun's path), adjust the lot and
+  building, and see the massing, shadows, floor area and homes.
 - `methodology.html`: assumptions, formulas and sources behind the model.
 
 The full design is in

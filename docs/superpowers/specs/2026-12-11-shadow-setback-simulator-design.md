@@ -356,8 +356,8 @@ are always at the top.
   labeled "too small to build." The Floors output shows built versus
   requested floors.
 
-**Step-backs** = the number of distinct nonzero setback values among built
-floors. Each one is a transfer level and a new roof to waterproof.
+**Step-backs** = the number of built floors whose rectangle differs from the
+floor below it, so a setback the gap absorbs adds none. Each one is a transfer level and a new roof to waterproof.
 
 ### 7.4 Structural cost note (methodology page text only)
 
