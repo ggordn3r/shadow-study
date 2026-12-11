@@ -49,3 +49,8 @@ test('fast enough to feel instant', () => {
   assert.ok((performance.now() - t) / 20 < 20, 'moment < 20 ms');
   t = performance.now(); computeDay({ ...DEFAULT_STATE, height: 125 }); assert.ok(performance.now() - t < 250, 'day < 250 ms');
 });
+
+test('computeMoment returns the moment state, not the cached day state', () => {
+  const day = computeDay(DEFAULT_STATE);
+  assert.equal(computeMoment({ ...DEFAULT_STATE, time: 900 }, day).state.time, 900);
+});
