@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How Much Shade Does a Height Setback Buy?</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <span class="site-title">Height Setback Shadow Simulator</span>
+    <nav aria-label="Main">
+      <a href="index.html" aria-current="page">Simulator</a>
+      <a href="methodology.html">Methodology</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="intro">
+      <h1>How Much Shade Does a Height Setback Buy?</h1>
+      <p class="subtitle">An interactive shadow study of what height setbacks cost in floor area and homes, and how much shadow they actually prevent.</p>
+      <p>A shadow analysis is a study of where a proposed building's shadow falls at set times of year. Cities often require one for tall projects near parks, sidewalks, or neighboring homes. Height setbacks are a related tool. They push the upper floors of a building back from its neighbors, mainly to preserve light and air. But a setback has a price. Every foot of setback comes off every floor it affects, so the building has less floor area, and the cost of the land is spread over fewer homes. Stepping the building back in stages also makes it harder and costlier to build. This page lets you change the lot, the building, and the rule, and see what a setback costs and how much shadow it actually prevents.</p>
+    </section>
+
+    <div class="sim">
+      <aside id="sidebar" class="sidebar" aria-label="Scenario controls"></aside>
+      <div id="view" class="view" aria-label="Shadow view"></div>
+    </div>
+
+    <section id="outputs" class="outputs" aria-label="Results" aria-live="polite"></section>
+
+    <p class="more"><a href="methodology.html">How this works: assumptions, rules, and sources →</a></p>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
