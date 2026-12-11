@@ -1,4 +1,6 @@
 // Sidebar controls. Built once; render(state, result, playing) updates values, readouts and disabled states.
+// Range inputs report each step of a drag as onChange(key, value, { live: true }) and the release
+// (or a keyboard step) as onChange(key, value), so the page can hold slow work until the drag pauses.
 import { RANGES, OPTIONS, ASSUMPTIONS } from '../model/state.js';
 import { PRESETS } from '../model/rules.js';
 import { CITIES } from '../model/cities.js';
@@ -13,6 +15,11 @@ const READOUT = {
   startsAt: (v) => `${nf(v)} ft`,
   stepsPer: (v) => `1 ft for every ${nf(v)} ft of height`,
 };
+
+function onSlide(input, key, onChange) {
+  input.addEventListener('input', () => onChange(key, input.value, { live: true }));
+  input.addEventListener('change', () => onChange(key, input.value));
+}
 
 function el(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
@@ -43,7 +50,7 @@ export function createControls(root, { onChange, onPlayToggle, onCopyLink }) {
     const i = id(key);
     const input = el('input', { type: 'range', id: i, min, max, step });
     const out = el('output', { class: 'readout', for: i });
-    input.addEventListener('input', () => onChange(key, input.value));
+    onSlide(input, key, onChange);
     const field = el('div', { class: 'field' }, el('label', { for: i, text: label }), input, out);
     if (extra) extra(field);
     parent.append(field);
@@ -78,7 +85,7 @@ export function createControls(root, { onChange, onPlayToggle, onCopyLink }) {
     const i = id('footprint');
     const input = el('input', { type: 'range', id: i, step: RANGES.footprint.step, min: 0, max: 1 });
     const out = el('output', { class: 'readout', for: i });
-    input.addEventListener('input', () => onChange('footprint', input.value));
+    onSlide(input, 'footprint', onChange);
     root.append(el('div', { class: 'field' }, el('label', { for: i, text: 'Footprint' }), input, out));
     updaters.push((s, r) => {
       const max = r.geometry.site.maxFootprint;
@@ -125,7 +132,7 @@ export function createControls(root, { onChange, onPlayToggle, onCopyLink }) {
     const input = el('input', { type: 'range', id: i, step: RANGES.time.step, min: 0, max: 1 });
     const out = el('output', { class: 'readout', for: i });
     const play = el('button', { type: 'button', class: 'btn play', 'aria-label': 'Play the day', text: '▶' });
-    input.addEventListener('input', () => onChange('time', input.value));
+    onSlide(input, 'time', onChange);
     play.addEventListener('click', () => onPlayToggle());
     root.append(el('div', { class: 'field' }, el('label', { for: i, text: 'Time' }), el('div', { class: 'row' }, input, play), out));
     updaters.push((s, r, playing) => {

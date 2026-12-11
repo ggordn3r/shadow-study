@@ -1,22 +1,21 @@
 import { applyChange } from './model/state.js';
-import { computeDay, computeMoment, dayKey } from './model/scenario.js';
+import { createScenarioCache } from './model/scenario.js';
 import { queryToState, stateToQuery } from './ui/urlstate.js';
 import { createControls } from './ui/controls.js';
 import { createOutputs } from './ui/outputs.js';
 import { createScene } from './view/scene.js';
 
+// While a slider is dragged, the day statistics (day-average shadow, house minutes) wait for a
+// pause this long; everything else updates on every step.
+const STATS_DEBOUNCE_MS = 150;
+
+const engine = createScenarioCache();
 let state = queryToState(location.search);
 let scene = null;
-let dayCache = { key: null, day: null };
 let playTimer = null;
 let urlTimer = null;
+let statsTimer = null, statsFrame = null;
 let result = null;
-
-function getDay() {
-  const key = dayKey(state);
-  if (dayCache.key !== key) dayCache = { key, day: computeDay(state) };
-  return dayCache.day;
-}
 
 function syncUrl() {
   clearTimeout(urlTimer);
@@ -24,12 +23,33 @@ function syncUrl() {
   history.replaceState(null, '', q ? '?' + q : location.pathname);
 }
 
-function update() {
-  result = computeMoment(state, getDay());
+function cancelStats() {
+  clearTimeout(statsTimer); cancelAnimationFrame(statsFrame);
+  statsTimer = statsFrame = null;
+}
+
+// Finish the day statistics: after a pause in a drag, or otherwise right after the next paint,
+// so the geometry and the moment show before the longer computation starts.
+function scheduleStats(live) {
+  cancelStats();
+  if (live) statsTimer = setTimeout(finishStats, STATS_DEBOUNCE_MS);
+  else statsFrame = requestAnimationFrame(() => { statsFrame = null; statsTimer = setTimeout(finishStats, 0); });
+}
+
+function finishStats() {
+  statsTimer = null;
+  update({ final: true });
+}
+
+// live: a slider is being dragged. final: compute the day statistics now if they are missing.
+function update({ live = false, final = false } = {}) {
+  const out = engine.compute(state, { deferStats: !final });
+  result = out.result;
   state = result.state;
   controls.render(state, result, playTimer !== null);
-  outputs.render(result);
+  outputs.render(result, { pending: out.pending });
   scene?.update(result);
+  if (out.pending) scheduleStats(live); else cancelStats();
   clearTimeout(urlTimer);
   urlTimer = setTimeout(syncUrl, 300);
 }
@@ -39,11 +59,11 @@ function stopPlay() {
 }
 
 function startPlay() {
-  const w = getDay().window;
-  if (state.time >= w.endMinutes || result.sun.timeMinutes >= w.endMinutes) state = applyChange(state, 'time', w.startMinutes);
+  const w = result.window;
+  if (state.time >= w.endMinutes) state = applyChange(state, 'time', w.startMinutes);
   const samples = Math.max(1, Math.floor((w.endMinutes - w.startMinutes) / 15) + 1);
   playTimer = setInterval(() => {
-    const end = getDay().window.endMinutes;
+    const end = result.window.endMinutes;
     const next = Math.min(end, state.time + 15);
     state = applyChange(state, 'time', next);
     if (next >= end) stopPlay();
@@ -53,10 +73,10 @@ function startPlay() {
 }
 
 const controls = createControls(document.getElementById('sidebar'), {
-  onChange(key, value) {
+  onChange(key, value, { live = false } = {}) {
     if (key !== 'time') stopPlay();
     state = applyChange(state, key, value);
-    update();
+    update({ live });
   },
   onPlayToggle() {
     if (playTimer !== null) { stopPlay(); update(); } else startPlay();
@@ -69,4 +89,4 @@ const controls = createControls(document.getElementById('sidebar'), {
 const outputs = createOutputs(document.getElementById('outputs'));
 scene = createScene(document.getElementById('view'));
 
-update();
+update({ final: true });

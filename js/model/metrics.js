@@ -53,24 +53,27 @@ export const fmt = {
 // Floor-area differences below this (sq ft) are float noise, not a change.
 const SAME_AREA = 0.5;
 const floorsText = (n) => (n === 1 ? '1 floor' : `${nf.format(n)} floors`);
+// A headline that does not depend on the day's shadow statistics.
+const fixed = (main) => ({ main, tradeoff: null, usesDayStats: false });
 
+// { main, tradeoff, usesDayStats }: usesDayStats says whether the text depends on the day-average
+// shadow and house minutes, so the page can mark it as updating while those are recomputed.
 export function buildHeadline({ metrics, massing, rule, dayAverage, baselineDayAverage, houseMinutes, baselineHouseMinutes, dayLabel }) {
   if (massing.builtFloors === 0) {
     if (rule && metrics.baselineBuiltFloors > 0) {
-      return { main: `With this setback, no floor is large enough to build; without it, the building would have ${floorsText(metrics.baselineBuiltFloors)}.`, tradeoff: null };
+      return fixed(`With this setback, no floor is large enough to build; without it, the building would have ${floorsText(metrics.baselineBuiltFloors)}.`);
     }
-    return { main: 'No workable building fits these settings: every floor would be smaller than the minimum floor plate.', tradeoff: null };
+    return fixed('No workable building fits these settings: every floor would be smaller than the minimum floor plate.');
   }
   if (!rule) {
-    return { main: 'No height setback applies, so this building is the baseline.', tradeoff: null };
+    return fixed('No height setback applies, so this building is the baseline.');
   }
   // Compare floor areas first: the viability cut can leave a building no taller than H0 (so its
   // plane is zero) after the setback removed most of the floors.
   if (Math.abs(metrics.gfa - metrics.baselineGfa) < SAME_AREA) {
-    const main = massing.topSetback === 0
+    return fixed(massing.topSetback === 0
       ? `This setback doesn't change this building. It is no taller than the ${rule.startsAt} ft where the setback starts.`
-      : "This setback doesn't change this building. The footprint is already far enough from the yard lines.";
-    return { main, tradeoff: null };
+      : "This setback doesn't change this building. The footprint is already far enough from the yard lines.");
   }
 
   const pct = Math.abs(Math.round(pctChange(metrics.gfa, metrics.baselineGfa)));
@@ -97,5 +100,5 @@ export function buildHeadline({ metrics, massing, rule, dayAverage, baselineDayA
     const text = Number(ratio.toFixed(1)) < 10 ? ratio.toFixed(1) : nf.format(Math.round(ratio));
     tradeoff = `About <strong>${text}</strong> sq ft of housing per sq ft of shadow avoided.`;
   }
-  return { main, tradeoff };
+  return { main, tradeoff, usesDayStats: true };
 }

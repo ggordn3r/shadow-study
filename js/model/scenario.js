@@ -73,22 +73,29 @@ export function buildGeometry(input) {
   };
 }
 
-export function dayStats(geometry, samples15, samples1) {
-  const { boxes, baselineBoxes, roofPoints, site, } = geometry;
-  const lot = site.lotCorners;
-  let sum = 0, baseSum = 0, n = 0;
+// Day statistics for one set of boxes: the average off-site shadow over the 15-minute samples and
+// the minutes the house is in shadow. The scenario and the baseline each get one call.
+export function boxesDayStats(boxes, lotCorners, roofPoints, samples15, samples1) {
+  let sum = 0, n = 0;
   for (const s of samples15) {
     if (s.altitudeDeg < MIN_ALTITUDE_DEG) continue;
-    sum += area(offsiteShadow(groundShadow(boxes, s), lot));
-    baseSum += area(offsiteShadow(groundShadow(baselineBoxes, s), lot));
+    sum += area(offsiteShadow(groundShadow(boxes, s), lotCorners));
     n++;
   }
-  return {
-    dayAverage: n ? sum / n : 0,
-    baselineDayAverage: n ? baseSum / n : 0,
-    houseMinutes: houseMinutes(boxes, samples1, roofPoints, HOUSE.height),
-    baselineHouseMinutes: houseMinutes(baselineBoxes, samples1, roofPoints, HOUSE.height),
-  };
+  return { dayAverage: n ? sum / n : 0, houseMinutes: houseMinutes(boxes, samples1, roofPoints, HOUSE.height) };
+}
+
+const joinStats = (a, b) => ({
+  dayAverage: a.dayAverage, baselineDayAverage: b.dayAverage,
+  houseMinutes: a.houseMinutes, baselineHouseMinutes: b.houseMinutes,
+});
+
+export function dayStats(geometry, samples15, samples1) {
+  const { boxes, baselineBoxes, roofPoints, site } = geometry;
+  return joinStats(
+    boxesDayStats(boxes, site.lotCorners, roofPoints, samples15, samples1),
+    boxesDayStats(baselineBoxes, site.lotCorners, roofPoints, samples15, samples1),
+  );
 }
 
 export function momentShadow(geometry, sun) {
@@ -108,17 +115,21 @@ export function dayKey(state) {
   return JSON.stringify(rest);
 }
 
-export function computeDay(input) {
-  const state = normalizeState(input);
-  const city = getCity(state.city);
-  const geometry = buildGeometry(state);
+// The inputs buildGeometry reads. Land price, efficiency, home size, city, day and time are not among them.
+export function geometryKey(input) {
+  const s = normalizeState(input);
+  return JSON.stringify([s.lotArea, s.lotShape, s.yard, s.footprint, s.height, s.floorHeight, s.minPlate,
+    s.stepping, s.streetSide, s.houseDistance, ruleFromState(s)]);
+}
+
+// The day result around given geometry and day statistics: window, metrics and headline.
+function assembleDay(state, city, geometry, stats) {
   const sw = sunWindow(city, state.day);
   const window = { ...sw, startLabel: formatClock(sw.startMinutes), endLabel: formatClock(sw.endMinutes) };
   const metrics = computeMetrics({
     massing: geometry.massing, baselineMassing: geometry.baselineMassing,
     lotArea: state.lotArea, landPrice: state.landPrice, efficiency: state.efficiency, avgHome: state.avgHome,
   });
-  const stats = dayStats(geometry, daySamples(city, state.day, 15), daySamples(city, state.day, 1));
   const headline = buildHeadline({
     metrics, massing: geometry.massing, rule: ruleFromState(state),
     dayAverage: stats.dayAverage, baselineDayAverage: stats.baselineDayAverage,
@@ -126,6 +137,13 @@ export function computeDay(input) {
     dayLabel: DAYS[state.day].label,
   });
   return { state, city, geometry, window, metrics, dayStats: stats, headline };
+}
+
+export function computeDay(input) {
+  const state = normalizeState(input);
+  const city = getCity(state.city);
+  const geometry = buildGeometry(state);
+  return assembleDay(state, city, geometry, dayStats(geometry, daySamples(city, state.day, 15), daySamples(city, state.day, 1)));
 }
 
 export function computeMoment(input, day) {
@@ -148,3 +166,50 @@ export function computeMoment(input, day) {
 }
 
 export const computeScenario = (state) => computeMoment(state, computeDay(state));
+
+// Small least-recently-used maps.
+function recall(map, key) {
+  if (!map.has(key)) return undefined;
+  const value = map.get(key);
+  map.delete(key); map.set(key, value);
+  return value;
+}
+function remember(map, key, value, max) {
+  map.set(key, value);
+  if (map.size > max) map.delete(map.keys().next().value);
+  return value;
+}
+
+// The simulator's cached pipeline. compute(state) returns { result, pending }; with pending false,
+// result equals computeScenario(state). It only skips work:
+// - geometry is reused while the inputs buildGeometry reads are unchanged;
+// - day statistics are cached per set of boxes (with the lot, the house, the city and the day), so
+//   time, land price, efficiency and home size never recompute them, and the baseline's half
+//   survives any change to the rule or how it steps back;
+// - with { deferStats: true }, missing statistics are not computed: the result carries the last
+//   finished statistics and pending is true. Call compute(state) again to finish.
+export function createScenarioCache({ maxGeometries = 8, maxStats = 32 } = {}) {
+  const geometries = new Map(), stats = new Map();
+  let lastStats = null;
+  return {
+    compute(input, { deferStats = false } = {}) {
+      const state = normalizeState(input);
+      const city = getCity(state.city);
+      const gk = geometryKey(state);
+      const geometry = recall(geometries, gk) ?? remember(geometries, gk, buildGeometry(state), maxGeometries);
+      const { site, roofPoints } = geometry;
+      const sets = [geometry.boxes, geometry.baselineBoxes];
+      const keys = sets.map(boxes => JSON.stringify([state.city, state.day, site.lotCorners, site.house.corners, boxes]));
+      const halves = keys.map(k => recall(stats, k));
+      const pending = deferStats && lastStats !== null && halves.some(h => !h);
+      if (!pending) {
+        for (let i = 0; i < 2; i++) {
+          halves[i] ??= recall(stats, keys[i]) ?? remember(stats, keys[i], boxesDayStats(sets[i], site.lotCorners,
+            roofPoints, daySamples(city, state.day, 15), daySamples(city, state.day, 1)), maxStats);
+        }
+        lastStats = joinStats(halves[0], halves[1]);
+      }
+      return { result: computeMoment(state, assembleDay(state, city, geometry, lastStats)), pending };
+    },
+  };
+}
