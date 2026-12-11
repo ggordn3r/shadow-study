@@ -173,7 +173,7 @@ test('square 10,000 sq ft lot is 100 x 100 with a 6,400 sq ft max footprint', ()
 });
 test('wide 3:2 lot runs along the street', () => {
   const d = lotDims(10000, 'wide'); near(d.width, 122.474, 1e-3); near(d.depth, 81.650, 1e-3);
-  near(maxFootprint(10000, 'wide', 10), 6317.4, 0.1);
+  near(maxFootprint(10000, 'wide', 10), 6317.5, 0.1);
 });
 test('long 3:2 is wide turned 90 degrees', () => {
   const w = lotDims(10000, 'wide'), l = lotDims(10000, 'long');
