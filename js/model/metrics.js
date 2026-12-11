@@ -9,7 +9,7 @@ export function computeMetrics({ massing, baselineMassing, lotArea, landPrice, e
   const homes = homesOf(gfa), baselineHomes = homesOf(baselineGfa);
   const landPer = (h) => (h > 0 ? (landPrice * lotArea) / h : null);
   return {
-    gfa, baselineGfa, net: gfa - baselineGfa,
+    gfa, baselineGfa, net: gfa * efficiency,
     homes, baselineHomes,
     far: gfa > 0 ? gfa / lotArea : 0,
     baselineFar: baselineGfa > 0 ? baselineGfa / lotArea : 0,

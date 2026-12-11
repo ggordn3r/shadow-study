@@ -15,7 +15,7 @@ const H = o => buildHeadline({ metrics, massing, rule: hnl, dayAverage: 7700, ba
 test('default metrics', () => {
   assert.equal(metrics.gfa, 68568); assert.equal(metrics.baselineGfa, 76800);
   assert.equal(metrics.homes, 68); assert.equal(metrics.baselineHomes, 76);
-  near(metrics.far, 6.8568); near(metrics.landPerHome, 2e6 / 68); assert.equal(metrics.stepBacks, 8);
+  near(metrics.far, 6.8568); near(metrics.net, 68568 * 0.8); near(metrics.landPerHome, 2e6 / 68); assert.equal(metrics.stepBacks, 8);
 });
 test('formatting and rounding', () => {
   assert.equal(fmt.sqft(68568), '68,600 sq ft'); assert.equal(fmt.money(2e6 / 68), '$29,400');
