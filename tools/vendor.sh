@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 TMP=.vendor-tmp
-rm -rf "$TMP" vendor
+rm -rf "$TMP" vendor/three vendor/suncalc vendor/polygon-clipping
 mkdir -p "$TMP" vendor/three vendor/suncalc vendor/polygon-clipping/robust-predicates
 
 for spec in three@0.187.0 suncalc@2.1.4 polygon-clipping@0.15.7 splaytree@3.1.2 robust-predicates@3.0.2; do
