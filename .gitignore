@@ -1,0 +1,6 @@
+node_modules/
+tools/verify/cases.json
+__pycache__/
+.vendor-tmp/
+.superpowers/
+.worktrees/
